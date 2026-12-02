@@ -552,3 +552,7 @@ The [guide fragment addendum](SOURCE_ADDENDUM_GUIDE_FRAGMENT_CANDIDATE.json) upd
 ## Consolidated candidate dependency boundaries
 
 The [current dependency disclosure](DEPENDENCY_BOUNDARIES_CURRENT_CANDIDATE.json) names 6 omitted dependencies referenced by this selected preview. These code, documentation and evidence dependencies are not supplied by this repository; their call sites and tests do not make it a standalone build. This disclosure preserves the existing selected-source boundary and does not remove those capabilities from the separate consolidated desktop/domain candidate. Private package receipts, live account/room authority, research evidence, and public release acceptance remain separate checks. This candidate is not published.
+
+## R490 companion chest transfer
+
+CasimirBot review text, companion progress controls, and Window Preview regression tests for a Responses-selected chest transfer. This preview uses the native desktop APIs in the complete app. See the [source inventory](SOURCE_ADDENDUM_R490_RESPONSES_CHEST.json) for the canonical commit and file hashes. The preview is a source selection. The installed Windows test was run in the complete CasimirBot app.

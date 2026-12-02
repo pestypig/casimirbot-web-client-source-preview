@@ -5,7 +5,8 @@ import { DESKTOP_AUTH0_PROGRAM_CONNECTION_START_PATH, DESKTOP_AUTH0_ROOM_CONNECT
   DESKTOP_AUTH0_ROOM_CONTROL_PATH, parseDesktopAuth0AccountLinkStartReceipt,
   parseDesktopAuth0AccountLinkCompletion } from
   "@shared/desktop-auth0-account-link";
-import { helixSetupContractBranchSchema, helixSetupContractScopeSchema } from
+import { helixSetupContractBranchSchema, helixSetupContractScopeSchema,
+  setupContractMembershipScope } from
   "@shared/helix-setup-contract-intent";
 import { discordPersonalSessionIdFromStreamId, discordPersonalSessionIdSchema } from
   "@shared/discord-stream-selection";
@@ -19,9 +20,11 @@ import { requestWorkstationGuidance, HELIX_WORKSTATION_GUIDANCE_EVENT } from
   "@/lib/workstation/workstationGuidance";
 import { requestExactRoomReviewNavigation } from
   "@/lib/workstation/exactRoomReviewNavigation";
+import { codexGoalRecoveryMessage } from "@/lib/workstation/personalMcpP1Availability";
 import { SetupContractDialog } from "./SetupContractDialog";
 import { CompanionResidentControl } from "./CompanionResidentControl";
-import { projectLocalCodexStreamGrantFact, projectLocalDeveloperGrantFact } from "./setupContractNativeFacts";
+import { projectLocalCodexStreamGrantFact, projectLocalDeveloperGrantFact,
+  projectLocalFriendStreamGrantFact } from "./setupContractNativeFacts";
 import { hashSetupContractRef, matchesSetupContractPairingIdentity,
   projectCurrentPairingFacts } from
   "./setupContractPairingFacts";
@@ -42,6 +45,7 @@ import { projectCurrentDiscordStreamFacts, projectDiscordDestinationDenialFact,
   "./setupContractDiscordFacts";
 import { projectNativeResponsesAllowanceFacts } from "./setupContractResponsesFacts";
 import { applyApprovedSetupContractDiscord } from "./setupContractDiscordApply";
+import { applyApprovedSetupContractFriend } from "./setupContractFriendApply";
 import { HELIX_SHARED_LIVE_ROOM_OPEN_DIALOG_EVENT } from
   "@/components/helix/ask-console/shared-live-room/SharedLiveRoomGuideProjection";
 
@@ -84,6 +88,11 @@ const requestSchema = z.object({
   answer_authority: z.literal(false), terminal_eligible: z.literal(false),
 }).strict();
 type OwnerRequest = z.infer<typeof requestSchema>;
+const parseOwnerRequests = (rows: unknown[]): OwnerRequest[] =>
+  rows.flatMap(row => {
+    const parsed = requestSchema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
 const verifiedPrivateContinuation = async (): Promise<boolean> => {
   try {
     const state = await window.casimirDesktop?.getPrivateDevUpdateState?.();
@@ -131,13 +140,13 @@ const signedOwnerRequest = (body: unknown, requestId: string): OwnerRequest | nu
 };
 const contractTarget = /^setup-contract-review:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/iu;
 const resumeStorageKey = "helix.setup_contract_resume_request.v1";
-const continuationStorageKey = (branch: "pairing" | "discord" | "responses", key: string) =>
+const continuationStorageKey = (branch: "pairing" | "discord" | "friend" | "responses", key: string) =>
   `helix.setup_contract_pending_${branch}.v1:${key}`;
-const pendingContinuation = (branch: "pairing" | "discord" | "responses", key: string): boolean => {
+const pendingContinuation = (branch: "pairing" | "discord" | "friend" | "responses", key: string): boolean => {
   try { return window.sessionStorage.getItem(continuationStorageKey(branch, key)) === "1"; }
   catch { return false; }
 };
-const markPendingContinuation = (branch: "pairing" | "discord" | "responses", key: string,
+const markPendingContinuation = (branch: "pairing" | "discord" | "friend" | "responses", key: string,
   pending: boolean): void => {
   try {
     if (pending) window.sessionStorage.setItem(continuationStorageKey(branch, key), "1");
@@ -145,8 +154,11 @@ const markPendingContinuation = (branch: "pairing" | "discord" | "responses", ke
   } catch { /* This is a resume hint; the owner contract remains the authority. */ }
 };
 
-const scopeLines = (request: OwnerRequest): string[] => request.scopes.flatMap(scope => {
+const scopeLines = (request: OwnerRequest,
+  friendNames: ReadonlyMap<string, string> = new Map()): string[] =>
+  request.scopes.flatMap(scope => {
   switch (scope.branch) {
+    case "window_preview_input": return ["Forward your keyboard and mouse to the selected supported Window Preview tab on this computer. Switch tabs within this approval. Escape releases control."];
     case "full_harness": return [request.connection_kind === "personal_stdio"
       ? "Use the approved local Codex connection for this installation and account"
       : "Start Full Harness for this exact developer installation and current owner session"];
@@ -170,6 +182,19 @@ const scopeLines = (request: OwnerRequest): string[] => request.scopes.flatMap(s
     case "discord_stream": return [
       `Discord destination: ${scope.destination_ref}; ${scope.selection_mode}; ${scope.duration_hours} hour(s)`,
       `Read-only Codex sources: ${scope.source_refs.join(", ")}`,
+    ];
+    case "friend_stream": return [
+      `Friends Codex source: ${scope.source_ref}; exact task ${request.task_ref}; up to ${scope.duration_hours} hour(s) after approval.`,
+      scope.audience.kind === "selected"
+        ? `Only these selected friends are in this review: ${scope.audience.profiles.map(id =>
+          `${friendNames.has(id) ? `@${friendNames.get(id)} ` : ""}(${id})`).join(", ")}. Approval applies local exact-chat read only after verification.`
+        : "Choose accepted friends in this review before approval. No Friends read grant or sharing is authorized yet.",
+      scope.agent_control === "start_stop"
+        ? scope.audience.kind === "selected"
+          ? `This exact Codex task may start and stop automatic sharing of future visible assistant updates from ${scope.source_ref} to only those selected friends, without another Start click. It cannot choose another chat, friend or duration, share selected text, import received context, send replies, or expose hidden reasoning.`
+          : "This proposal asks to let the exact Codex task start and stop sharing after you select accepted friends and approve the revised scope. It cannot publish before that approval."
+        : "You start sharing in Friends & Parties; this scope alone does not publish the chat.",
+      "Current Friends sign-in, accepted friendship, exact task and installation, expiry, and revocation are rechecked when publishing. The owner can Stop or revoke; an earlier preview may remain until its domain lease expires.",
     ];
     case "discord_voice": return [
       `Captain Keyes ${scope.mode === "gpt_live" ? "GPT Live arm and join" : "audio-off join"}: session ${scope.session_ref}; app ${scope.application_id}; server ${scope.guild_id}; text channel ${scope.text_channel_id}; voice channel ${scope.voice_channel_id}.`,
@@ -198,7 +223,7 @@ const scopeLines = (request: OwnerRequest): string[] => request.scopes.flatMap(s
       `All ${scope.player_action_catalog.capability_ids.length} player actions: ${scope.player_action_catalog.capability_ids.join(", ")}.`,
       `Brigadier tree ${scope.command_catalog.command_tree_hash === "first_live_catalog" ? "pinned to the first catalog published under this finite grant" : scope.command_catalog.command_tree_hash}; all ${scope.command_catalog.category_ids.length} current command categories: ${scope.command_catalog.category_ids.join(", ")}.`,
       `Autonomous use for at most ${scope.duration_seconds} seconds; manual override ${scope.manual_override_policy}. A changed player adapter or command tree needs a new review.`,
-      "This review alone does not start an action. Player-action and World Authority grants, exact task binding, current source and live command checks remain required. Player-detail releases and Responses spending are separate. The independent companion is not yet in the installed capability catalog.",
+      "After approval, the paired Codex task can apply the reviewed player and World Authority grants. Effects still require the current source and live command checks. Include a resident companion scope in this same review to cover the independent actor.",
     ];
     case "responses_session": return [
       `Responses ${scope.provider}; ${scope.payer}; maximum ${scope.max_provider_cost_micros} provider-cost micros; ${scope.duration_seconds} seconds`,
@@ -220,10 +245,28 @@ const scopeLines = (request: OwnerRequest): string[] => request.scopes.flatMap(s
     ];
     case "companion_resident_session": return [
       `One-hour companion session: actor ${scope.companion_ref}, incarnation ${scope.incarnation_ref}, owner player ${scope.owner_player_ref}.`,
+      ...(scope.stopped_actor ? [
+        `Reconnect stopped actor ${scope.stopped_actor.actor_uuid} from review ${scope.stopped_actor.prior_review_ref} in a fresh session. The previous task and native authority remain stopped.`,
+      ] : []),
       `Hosted room ${scope.hosted_room_ref}; local room ${scope.local_room_ref}; environment ${scope.environment_binding_ref}; world ${scope.world_ref}. The sensor may renew only for this world and room.`,
       `Selected capabilities: ${scope.capabilities.join(", ")}. Protected player box: ${JSON.stringify(scope.protected_box)}.`,
+      ...(scope.chest_transfer ? [
+        `Chest job in ${scope.chest_transfer.dimension_id}. Move ${scope.chest_transfer.count} ${scope.chest_transfer.item} once.`,
+        ...(scope.chest_transfer.decision_driver === "responses"
+          ? ["OpenAI Responses selects each action using native observations and receipts."] : []),
+        `Chest A starts with ${scope.chest_transfer.source_before}. ${JSON.stringify(scope.chest_transfer.source)}`,
+        `Chest B starts with ${scope.chest_transfer.destination_before}. ${JSON.stringify(scope.chest_transfer.destination)}`,
+      ] : []),
+      ...(scope.capabilities.includes("defend") ? [
+        "While a task is running, the companion can interrupt work to defend itself from hostile mobs, retreat, and use recovery items from its own kit. F10 stops these actions.",
+      ] : []),
+      ...(scope.organic_recording_id ? [
+        `Organic Interfaces recording ${scope.organic_recording_id} uses ${scope.organic_source_mode === "simulated" ? "generated voltage from the simulator" : "a live USB recorder"}. The separate Arm control enables bounded follow of the reviewed player and companion-only Slowness I after a confirmed hold.`,
+        "The route permits up to 16 signed episodes and 32 native operations during the reviewed session. Follow lasts up to five seconds. Slowness lasts up to 60 ticks with a three-second elapsed limit. Source loss holds the companion.",
+      ] : [
       "There is no session travel or block-count limit. The companion may expand its working area using fresh observations during this hour. Native placement debits its Survival inventory; the separate command-build capability permits placing and clearing only with current World Authority.",
       "This review does not start a task or grant player control. Loaded-world checks, game mechanics, player safety, separate Responses allowance and player release, current authority, and direct Stop still apply before effects.",
+      ]),
     ];
   }
 });
@@ -232,21 +275,33 @@ export function SetupContractInbox() {
   const [available, setAvailable] = React.useState(false);
   const [inspectionFailed, setInspectionFailed] = React.useState(false);
   const [requests, setRequests] = React.useState<OwnerRequest[]>([]);
+  const [previousCodexChats, setPreviousCodexChats] = React.useState<Array<{
+    request_id: string; task_ref: string; declared_task_summary: string;
+  }>>([]);
   const [continuation, setContinuation] = React.useState<OwnerRequest | null>(null);
   const [selectedScopeContinuation, setSelectedScopeContinuation] = React.useState<OwnerRequest | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [recoveringCodex, setRecoveringCodex] = React.useState<string | null>(null);
   const [companionStopBusy, setCompanionStopBusy] = React.useState(false);
   const companionStopEpoch = React.useRef(0);
   const [message, setMessage] = React.useState<string | null>(null);
   const [stepMessage, setStepMessage] = React.useState<string | null>(null);
+  const [friendCandidates, setFriendCandidates] = React.useState<{
+    requestId: string; reviewRevision: string;
+    friends: { profileId: string; handle: string }[] } | null>(null);
+  const [friendCandidatesLoading, setFriendCandidatesLoading] = React.useState(false);
+  const [friendCandidatesError, setFriendCandidatesError] = React.useState<string | null>(null);
+  const [friendSelectedIds, setFriendSelectedIds] = React.useState<string[]>([]);
   React.useEffect(() => { setStepMessage(null); }, [selectedId]);
   const [observedAtMs, setObservedAtMs] = React.useState(0);
   const [tunnel, setTunnel] = React.useState<DesktopMcpTunnelState | null>(null);
   const [developerView, setDeveloperView] = React.useState<unknown>(null);
   const [codexStreamGrants, setCodexStreamGrants] = React.useState<unknown>(null);
   const [codexStreamGrantsObservedAtMs, setCodexStreamGrantsObservedAtMs] = React.useState(0);
+  const [friendStreamGrants, setFriendStreamGrants] = React.useState<unknown>(null);
+  const [friendStreamGrantsObservedAtMs, setFriendStreamGrantsObservedAtMs] = React.useState(0);
   const [streamDevice, setStreamDevice] = React.useState<{
     installationRef: string; deviceRef: string;
   } | null>(null);
@@ -273,17 +328,22 @@ export function SetupContractInbox() {
   const continuationRunning = React.useRef(false);
   const pairingRetryAt = React.useRef(new Map<string, number>());
   const discordRetryAt = React.useRef(new Map<string, number>());
+  const friendRetryAt = React.useRef(new Map<string, number>());
   const responsesRetryAt = React.useRef(new Map<string, number>());
   const pairingSettled = React.useRef(new Set<string>());
   const discordSettled = React.useRef(new Set<string>());
+  const friendSettled = React.useRef(new Set<string>());
   const responsesSettled = React.useRef(new Set<string>());
   const selected = requests.find(request => request.request_id === selectedId) ?? null;
+  const selectedFriendScope = selected?.scopes.find(scope => scope.branch === "friend_stream");
   const streamDeviceRef = streamDevice && selected &&
     streamDevice.installationRef === selected.installation_ref
     ? streamDevice.deviceRef : null;
   const selectedWorkflowStatus = selected?.status === "revoked" ? "revoked" :
     selected && clock >= (selected.approval?.expiresAtMs ?? selected.review_until_ms)
       ? "expired" : selected?.status ?? null;
+  const pendingFriendReview = selectedWorkflowStatus === "pending_owner_review" &&
+    selectedFriendScope?.branch === "friend_stream";
   const pairingScope = selected?.scopes.find(scope => scope.branch === "task_pairing");
   const pairingChatRef = pairingScope?.branch === "task_pairing" ? pairingScope.helix_chat_ref : null;
   const pairingProfileRef = selected?.profile_ref ?? null;
@@ -319,16 +379,51 @@ export function SetupContractInbox() {
   const roomRequested = Boolean(selected?.scopes.some(scope =>
     scope.branch === "shared_room" || scope.branch === "room_ai_release" ||
     scope.branch === "minecraft_player" || scope.branch === "minecraft_game"));
-  const selectedRoomRef = selected?.scopes.find(scope => "room_ref" in scope)?.room_ref ?? null;
-  const roomAuthorityScope = selected?.scopes.find(scope => "room_authority" in scope);
-  const selectedRoomAuthority = roomAuthorityScope && "room_authority" in roomAuthorityScope
-    ? roomAuthorityScope.room_authority ?? "hosted" : "hosted";
+  const membershipScope = selected ? setupContractMembershipScope(selected.scopes) : undefined;
+  const selectedRoomRef = membershipScope?.room_ref ?? null;
+  const selectedRoomAuthority = membershipScope && "room_authority" in membershipScope
+    ? membershipScope.room_authority ?? "hosted" : "hosted";
   const hostedSourceScope = selected?.scopes.find((scope): scope is
     Extract<OwnerRequest["scopes"][number], { branch: "shared_room" }> =>
     scope.branch === "shared_room" && scope.room_authority === "hosted" &&
     scope.source_ingress?.adapter === "minecraft.fabric" &&
     scope.source_ingress.mode === "read_only" &&
     Boolean(scope.source_ingress.local_room_ref));
+
+  React.useEffect(() => {
+    if (!open || !pendingFriendReview || !selected ||
+        selectedFriendScope?.branch !== "friend_stream") return;
+    let alive = true;
+    setFriendCandidatesLoading(true);
+    setFriendCandidatesError(null);
+    void fetch(`/api/desktop/setup-contract/requests/${encodeURIComponent(
+      selected.request_id)}/friends-candidates`, {
+      credentials: "same-origin", cache: "no-store",
+      headers: { Accept: "application/json" },
+    }).then(async response => {
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.ok !== true ||
+          body.request_id !== selected.request_id ||
+          body.review_revision !== selected.review_revision ||
+          !Array.isArray(body.friends))
+        throw new Error("Current accepted friends could not be verified.");
+      const friends = z.array(z.object({ profileId: z.string().min(1),
+        handle: z.string().min(1) }).strict()).max(100).parse(body.friends);
+      if (new Set(friends.map(friend => friend.profileId)).size !== friends.length)
+        throw new Error("Current accepted friends could not be verified.");
+      if (!alive) return;
+      setFriendCandidates({ requestId: selected.request_id,
+        reviewRevision: selected.review_revision, friends });
+      setFriendSelectedIds(selectedFriendScope.audience.kind === "selected"
+        ? selectedFriendScope.audience.profiles : []);
+    }).catch(() => {
+      if (alive) {
+        setFriendCandidates(null);
+        setFriendCandidatesError("Current accepted friends could not be verified. Reconnect Friends & Parties and retry this review.");
+      }
+    }).finally(() => { if (alive) setFriendCandidatesLoading(false); });
+    return () => { alive = false; };
+  }, [open, pendingFriendReview, selected?.request_id, selected?.review_revision]);
 
   React.useEffect(() => {
     let alive = true;
@@ -351,42 +446,43 @@ export function SetupContractInbox() {
       });
       if (response.status === 404 || response.status === 401 || response.status === 403) {
         if (attempt === generation.current) {
-          setAvailable(false); setInspectionFailed(true); setRequests([]);
+          setAvailable(false); setInspectionFailed(true); setRequests([]); setPreviousCodexChats([]);
           setContinuation(null); setSelectedScopeContinuation(null); setOpen(false);
         }
         return null;
       }
       if (!response.ok) throw new Error("setup_contract_list_failed");
       const body = await response.json();
-      const parsed = z.object({ ok: z.literal(true), requests: z.array(requestSchema),
-        continuation: requestSchema.nullable().optional(),
-        selected_scope_continuation: requestSchema.nullable().optional(),
-        signed_scope_continuations: z.array(requestSchema).optional() })
+      const parsed = z.object({ ok: z.literal(true), requests: z.array(z.unknown()),
+        continuation: z.unknown().optional(),
+        selected_scope_continuation: z.unknown().optional(),
+        signed_scope_continuations: z.array(z.unknown()).optional(),
+        previous_codex_chats: z.array(z.object({ request_id: z.string().uuid(),
+          task_ref: z.string(), declared_task_summary: z.string() })).default([]) })
         .passthrough().parse(body);
+      const currentRequests = parseOwnerRequests(parsed.requests);
+      const signedRows = parsed.signed_scope_continuations ?? [];
+      const signedRequests = parseOwnerRequests(signedRows);
+      const continuation = requestSchema.safeParse(parsed.continuation);
+      const unavailableReviews = currentRequests.length !== parsed.requests.length ||
+        signedRequests.length !== signedRows.length ||
+        (parsed.continuation != null && !continuation.success) ||
+        (parsed.selected_scope_continuation != null &&
+          !requestSchema.safeParse(parsed.selected_scope_continuation).success);
       const selectedContinuation = parsed.selected_scope_continuation
         ? await continuedOwnerRequest(body) : null;
-      const baseRequests = [...parsed.requests, ...(parsed.signed_scope_continuations ?? [])
-        .filter(row => !parsed.requests.some(current => current.request_id === row.request_id))];
+      const baseRequests = [...currentRequests, ...signedRequests
+        .filter(row => !currentRequests.some(current => current.request_id === row.request_id))];
       const visibleRequests = selectedContinuation &&
         !baseRequests.some(row => row.request_id === selectedContinuation.request_id)
         ? [...baseRequests, selectedContinuation] : baseRequests;
-      const readTunnelState = window.casimirDesktop?.getMcpTunnelState;
-      const readDeveloperAccess = window.casimirDesktop?.localDeveloperAccess;
-      const readCodexStreamGrants = window.casimirDesktop?.codexStreamGrants;
-      const [nativeState, developerState, streamGrants] = await Promise.all([
-        readTunnelState ? readTunnelState().catch(() => null) : null,
-        readDeveloperAccess ? readDeveloperAccess("inspect").catch(() => null) : null,
-        readCodexStreamGrants && visibleRequests.some(request =>
-          request.scopes.some(scope => scope.branch === "discord_stream"))
-          ? readCodexStreamGrants({ operation: "list" })
-            .then(value => ({ value, observedAtMs: Date.now() })).catch(() => null) : null,
-      ]);
       if (attempt !== generation.current) return null;
       const observedAtMs = Date.now();
       setAvailable(true);
       setInspectionFailed(false);
       setRequests(visibleRequests);
-      setContinuation(parsed.continuation ?? null);
+      setPreviousCodexChats(parsed.previous_codex_chats);
+      setContinuation(continuation.success ? continuation.data : null);
       setSelectedScopeContinuation(selectedContinuation);
       const presented = presentedRequestId
         ? visibleRequests.find(row => row.request_id === presentedRequestId) : null;
@@ -398,13 +494,11 @@ export function SetupContractInbox() {
         setOpen(Boolean(presented));
         if (!presented) setMessage("The presented setup request is no longer available for this owner session.");
       }
-      setTunnel(parseDesktopMcpTunnelState(nativeState));
-      setDeveloperView(developerState);
-      setCodexStreamGrants(streamGrants?.value ?? null);
-      setCodexStreamGrantsObservedAtMs(streamGrants?.observedAtMs ?? 0);
       setObservedAtMs(observedAtMs);
       setClock(observedAtMs);
-      if (!preserveMessage && (!presentedRequestId || presented)) setMessage(null);
+      if (unavailableReviews && (!presentedRequestId || presented))
+        setMessage("Some setup reviews are incompatible with this installed build.");
+      else if (!preserveMessage && (!presentedRequestId || presented)) setMessage(null);
       for (const approved of visibleRequests) {
         if (approved.status !== "approved" || !approved.approval ||
             approved.approval.expiresAtMs <= observedAtMs) continue;
@@ -412,12 +506,54 @@ export function SetupContractInbox() {
         if (approved.scopes.some(scope => scope.branch === "task_pairing") &&
             !pairingSettled.current.has(key) && !pairingRetryAt.current.has(key))
           pairingRetryAt.current.set(key, 0);
+        if (approved.scopes.some(scope => scope.branch === "friend_stream") &&
+            !friendSettled.current.has(key) && !friendRetryAt.current.has(key))
+          friendRetryAt.current.set(key, 0);
       }
       if (selectedContinuation?.approval) {
         const key = `${selectedContinuation.request_id}:${selectedContinuation.review_revision}`;
         discordRetryAt.current.set(key, 0);
+        friendRetryAt.current.set(key, 0);
         responsesRetryAt.current.set(key, 0);
       }
+
+      // The owner response controls which reviews can be displayed. Native
+      // diagnostics only supply evidence for the actions that depend on them.
+      setTunnel(null);
+      setDeveloperView(null);
+      setCodexStreamGrants(null);
+      setCodexStreamGrantsObservedAtMs(0);
+      setFriendStreamGrants(null);
+      setFriendStreamGrantsObservedAtMs(0);
+      const desktop = window.casimirDesktop;
+      const readNative = async <TValue,>(read: () => TValue | Promise<TValue>,
+        apply: (value: TValue | null) => void) => {
+        let value: TValue | null = null;
+        try { value = await read(); } catch { /* Leave the missing evidence unavailable. */ }
+        if (attempt === generation.current) apply(value);
+      };
+      void readNative(() => desktop?.getMcpTunnelState?.(),
+        value => setTunnel(parseDesktopMcpTunnelState(value)));
+      void readNative(() => desktop?.localDeveloperAccess?.("inspect"),
+        value => setDeveloperView(value ?? null));
+      void readNative(() => visibleRequests.some(request =>
+        request.scopes.some(scope => scope.branch === "discord_stream"))
+        ? desktop?.codexStreamGrants?.({ operation: "list", purpose: "discord" })
+        : undefined, value => {
+        const observationTime = value == null ? 0 : Date.now();
+        setCodexStreamGrants(value ?? null);
+        setCodexStreamGrantsObservedAtMs(observationTime);
+        setClock(previous => Math.max(previous, observationTime));
+      });
+      void readNative(() => visibleRequests.some(request =>
+        request.scopes.some(scope => scope.branch === "friend_stream"))
+        ? desktop?.codexStreamGrants?.({ operation: "list", purpose: "friends" })
+        : undefined, value => {
+        const observationTime = value == null ? 0 : Date.now();
+        setFriendStreamGrants(value ?? null);
+        setFriendStreamGrantsObservedAtMs(observationTime);
+        setClock(previous => Math.max(previous, observationTime));
+      });
       return visibleRequests;
     } catch {
       if (attempt === generation.current) {
@@ -872,7 +1008,14 @@ export function SetupContractInbox() {
     try {
       const result = await applyApprovedSetupContractDiscord({
         requestId: approved.request_id, profileRef: approved.profile_ref, scope,
-        nativeGrants: request => window.casimirDesktop!.codexStreamGrants!(request),
+        nativeGrants: request => {
+          const operation = (request as { operation?: unknown })?.operation;
+          return window.casimirDesktop!.codexStreamGrants!({
+            ...(request as object),
+            ...(["list", "read", "grant-contract"].includes(String(operation))
+              ? { purpose: "discord" } : {}),
+          });
+        },
         remoteControl, approvalCurrent,
       });
       discordSettled.current.add(continuationKey);
@@ -886,6 +1029,60 @@ export function SetupContractInbox() {
             "setup_contract_discord_exact_chat_grant_unavailable"].includes(error.message))
         return "Discord could not verify the exact selected Codex chat under this approval. Recheck its local reader and contract scope.";
       return "Discord selection could not be confirmed from this approval. Inspect the exact source grants and linked destination in Session Activity.";
+    }
+  };
+
+  const completeApprovedFriend = async (approved: OwnerRequest,
+    reviewedRevision: string): Promise<string | null> => {
+    const scope = approved.scopes.find(row => row.branch === "friend_stream");
+    if (scope?.branch !== "friend_stream") return null;
+    const continuationKey = `${approved.request_id}:${reviewedRevision}`;
+    friendRetryAt.current.set(continuationKey, Date.now() + 15_000);
+    markPendingContinuation("friend", continuationKey, true);
+    if (approved.status !== "approved" ||
+        approved.approval?.reviewedRevision !== reviewedRevision ||
+        approved.approval.expiresAtMs <= Date.now())
+      return "Friends approval is no longer current; no exact-chat read was granted.";
+    if (!window.casimirDesktop?.codexStreamGrants)
+      return "Friends read is waiting for the installed local Codex chat reader.";
+    const approvalCurrent = async () => {
+      const response = await fetch("/api/desktop/setup-contract/requests", {
+        credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return false;
+      const body = await response.json();
+      const current = Array.isArray(body?.requests)
+        ? body.requests.find((item: unknown) =>
+          requestSchema.safeParse(item).success &&
+          (item as OwnerRequest).request_id === approved.request_id) : null;
+      const row = current ?? signedOwnerRequest(body, approved.request_id) ??
+        await continuedOwnerRequest(body, approved.request_id);
+      return Boolean(row && row.status === "approved" &&
+        row.review_revision === reviewedRevision &&
+        row.approval?.reviewedRevision === reviewedRevision &&
+        row.approval.expiresAtMs > Date.now() &&
+        row.profile_ref === approved.profile_ref &&
+        row.installation_ref === approved.installation_ref &&
+        row.executable_sha256 === approved.executable_sha256 &&
+        row.package_sha256 === approved.package_sha256 &&
+        row.task_ref === approved.task_ref &&
+        row.mcp_client_ref_hash === approved.mcp_client_ref_hash &&
+        JSON.stringify(row.scopes) === JSON.stringify(approved.scopes));
+    };
+    try {
+      await applyApprovedSetupContractFriend({
+        requestId: approved.request_id, profileRef: approved.profile_ref,
+        scope, nativeGrants: request =>
+          window.casimirDesktop!.codexStreamGrants!(request), approvalCurrent,
+      });
+      friendSettled.current.add(continuationKey);
+      markPendingContinuation("friend", continuationKey, false);
+      return scope.agent_control === "start_stop"
+        ? "Friends exact-chat read is active for this contract. The approved exact Codex task may start or stop sharing this chat with the selected friends through MCP during the approved window. Check Friends & Parties for the current stream status."
+        : "Friends exact-chat read is active for this contract. Start sharing with the selected friends in Friends & Parties when ready.";
+    } catch {
+      return "Friends exact-chat read could not be verified under this approval. Check the current Friends publication state, then inspect the local reader and exact source before retrying.";
     }
   };
 
@@ -1025,6 +1222,10 @@ export function SetupContractInbox() {
         (pendingContinuation("discord", key) || discordRetryAt.current.has(key)) &&
         !discordSettled.current.has(key) &&
         Date.now() >= (discordRetryAt.current.get(key) ?? 0);
+      const friendDue = approved.scopes.some(scope => scope.branch === "friend_stream") &&
+        (pendingContinuation("friend", key) || friendRetryAt.current.has(key)) &&
+        !friendSettled.current.has(key) &&
+        Date.now() >= (friendRetryAt.current.get(key) ?? 0);
       const responsesDue = approved.scopes.some(scope => scope.branch === "responses_session") &&
         (pendingContinuation("responses", key) || responsesRetryAt.current.has(key)) &&
         !responsesSettled.current.has(key) &&
@@ -1033,7 +1234,7 @@ export function SetupContractInbox() {
         (approved.connection_kind === "personal_stdio" ||
           tunnel?.ready && tunnel.scope === "full_helix_agent") &&
         Date.now() >= (responsesRetryAt.current.get(key) ?? 0);
-      if (!pairingDue && !discordDue && !responsesDue) return;
+      if (!pairingDue && !discordDue && !friendDue && !responsesDue) return;
       continuationRunning.current = true;
       try {
         const results: string[] = [];
@@ -1043,6 +1244,10 @@ export function SetupContractInbox() {
         }
         if (discordDue) {
           const result = await completeApprovedDiscord(approved, approved.review_revision);
+          if (result) results.push(result);
+        }
+        if (friendDue) {
+          const result = await completeApprovedFriend(approved, approved.review_revision);
           if (result) results.push(result);
         }
         if (responsesDue) {
@@ -1058,6 +1263,7 @@ export function SetupContractInbox() {
   }, [busy, inspectionFailed, selectedId, selectedWorkflowStatus,
     selected?.review_revision, selected?.approval?.expiresAtMs,
     streamDeviceRef, codexStreamGrants, codexStreamGrantsObservedAtMs,
+    friendStreamGrants, friendStreamGrantsObservedAtMs,
     observedAtMs, responsesObservation, tunnel]);
 
   const revokeContinuation = async () => {
@@ -1093,6 +1299,41 @@ export function SetupContractInbox() {
     } finally { setBusy(false); }
   };
 
+  const saveFriendSelection = async () => {
+    if (!selected || !pendingFriendReview || busy || inspectionFailed ||
+        !friendCandidates || friendCandidates.requestId !== selected.request_id ||
+        friendCandidates.reviewRevision !== selected.review_revision ||
+        !friendSelectedIds.length ||
+        friendSelectedIds.some(id => !friendCandidates.friends.some(friend =>
+          friend.profileId === id))) return;
+    setBusy(true);
+    setFriendCandidatesError(null);
+    try {
+      const response = await fetch(
+        `/api/desktop/setup-contract/requests/${encodeURIComponent(
+          selected.request_id)}/friends-selection`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_revision: selected.review_revision,
+          profile_ids: friendSelectedIds }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.ok !== true)
+        throw new Error(typeof body?.error === "string" ? body.error :
+          "friend_stream_selection_unconfirmed");
+      const next = requestSchema.parse(body.request);
+      if (next.request_id !== selected.request_id ||
+          next.review_revision === selected.review_revision ||
+          next.status !== "pending_owner_review")
+        throw new Error("friend_stream_selection_unconfirmed");
+      setRequests(current => current.map(row => row.request_id === next.request_id
+        ? next : row));
+      setMessage("Selected friends are now listed in the exact scope. Review the new revision before approving.");
+    } catch {
+      setFriendCandidatesError("Friend selection changed or could not be verified. Refresh the accepted friends and review again.");
+    } finally { setBusy(false); }
+  };
+
   const mutate = async (request: OwnerRequest, action: "revise" | "approve" | "revoke",
     selectedBranches?: readonly HelixSetupContractBranch[]) => {
     if (action === "revoke" && selectedScopeContinuation?.request_id === request.request_id) {
@@ -1112,6 +1353,7 @@ export function SetupContractInbox() {
         completeApprovedTransport(approved, request.review_revision),
         completeApprovedResponses(approved, request.review_revision),
         completeApprovedDiscord(approved, request.review_revision),
+        completeApprovedFriend(approved, request.review_revision),
         completeApprovedPairing(approved, request.review_revision),
       ]).then(results => {
         const messages = results.flatMap(result =>
@@ -1137,6 +1379,7 @@ export function SetupContractInbox() {
         const key = `${next.request_id}:${request.review_revision}`;
         markPendingContinuation("pairing", key, false);
         markPendingContinuation("discord", key, false);
+        markPendingContinuation("friend", key, false);
         markPendingContinuation("responses", key, false);
       }
       setRequests(current => current.map(row => row.request_id === next.request_id ? next : row));
@@ -1197,6 +1440,13 @@ export function SetupContractInbox() {
         selected.profile_ref, streamDeviceRef, discordScope.source_refs);
       if (streamFact) facts.push(streamFact);
     }
+    const friendScope = selected.scopes.find(scope => scope.branch === "friend_stream");
+    if (friendScope?.branch === "friend_stream" && streamDeviceRef) {
+      const friendFact = projectLocalFriendStreamGrantFact(friendStreamGrants,
+        friendStreamGrantsObservedAtMs, selected.profile_ref, streamDeviceRef,
+        selected.request_id, friendScope.source_ref);
+      if (friendFact) facts.push(friendFact);
+    }
     if (selected.connection_kind === "developer_tunnel" && tunnel) facts.push({
       stepId: "transport",
       state: tunnel.ready && tunnel.scope === "full_helix_agent" ? "satisfied" : "owner_action_required",
@@ -1207,7 +1457,24 @@ export function SetupContractInbox() {
   }
   const projection = projectHelixSetupContract({ requestedBranches: branches, facts,
     nowMs: clock, roomAuthority: selectedRoomAuthority,
-    connectionKind: selected?.connection_kind });
+    connectionKind: selected?.connection_kind,
+    friendStreamAgentControl: selectedFriendScope?.branch === "friend_stream"
+      ? selectedFriendScope.agent_control : undefined });
+  const currentFriendCandidates = selected && friendCandidates?.requestId ===
+    selected.request_id && friendCandidates.reviewRevision === selected.review_revision
+    ? friendCandidates.friends : null;
+  const friendReviewReady = !pendingFriendReview ||
+    selectedFriendScope?.branch === "friend_stream" &&
+    selectedFriendScope.audience.kind === "selected" &&
+    currentFriendCandidates !== null &&
+    friendSelectedIds.length === selectedFriendScope.audience.profiles.length &&
+    friendSelectedIds.every(id =>
+      selectedFriendScope.audience.kind === "selected" &&
+      selectedFriendScope.audience.profiles.includes(id)) &&
+    selectedFriendScope.audience.profiles.every(id =>
+      currentFriendCandidates.some(friend => friend.profileId === id));
+  const friendNames = new Map(currentFriendCandidates?.map(friend =>
+    [friend.profileId, friend.handle] as const) ?? []);
   const currentDeveloperFact = selected && observedAtMs
     ? projectLocalDeveloperGrantFact(developerView, observedAtMs,
       selected.profile_ref, selected.installation_ref) : null;
@@ -1655,6 +1922,27 @@ export function SetupContractInbox() {
     window.dispatchEvent(new CustomEvent(HELIX_SHARED_LIVE_ROOM_OPEN_DIALOG_EVENT,
       { detail: { hostedRoomId: roomId } }));
   };
+  const recoverGoal = async (requestId: string) => {
+    if (recoveringCodex || !window.casimirDesktop?.recoverCodexGoal) return;
+    setRecoveringCodex(requestId);
+    setMessage(null);
+    try {
+      const response = z.object({ phase: z.string(), recovery: z.string().optional() }).parse(
+        await window.casimirDesktop.recoverCodexGoal(requestId));
+      setMessage(codexGoalRecoveryMessage(response.recovery ?? response.phase));
+    } catch { setMessage("Could not verify recovery of this Codex chat."); }
+    finally { setRecoveringCodex(null); }
+  };
+  const recoveryButton = (requestId: string) => (
+    <button data-helix-control-id="workstation.panel.agent-access.setup-contract-inbox.recover-codex-goal"
+      data-helix-interaction-kind="human_only" data-helix-authority-state="client_local"
+      type="button" disabled={recoveringCodex !== null || busy}
+      title="Try reloading MCP first. This may restart the Codex app while CasimirBot stays open."
+      onClick={() => void recoverGoal(requestId)}
+      className="rounded border border-cyan-300/40 px-2 py-1 text-xs text-cyan-100">
+      {recoveringCodex === requestId ? "Reconnecting Codex…" : "Reconnect & Resume Goal"}
+    </button>
+  );
   return (
     <section data-helix-guidance-target="setup-contract-review"
       className="mb-4 rounded-lg border border-cyan-300/25 bg-cyan-400/5 p-4 text-sm text-slate-100">
@@ -1663,7 +1951,7 @@ export function SetupContractInbox() {
           <p className="text-xs text-slate-300">One review for this exact Codex request. Existing permissions remain separately enforced.</p></div>
         <button data-helix-control-id="workstation.panel.agent-access.setup-contract-inbox.refresh" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" onClick={() => void refresh()} className="rounded border border-white/20 px-2 py-1 text-xs">Refresh</button>
       </div>
-      {requests.length === 0 ? <p className="mt-2 text-xs text-slate-400">No setup request from a connected task.</p> : (
+      {requests.length === 0 ? (!message && <p className="mt-2 text-xs text-slate-400">No setup request from a connected task.</p>) : (
         <div className="mt-3 space-y-2">
           {requests.map(request => <div key={request.request_id}
             className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 p-2">
@@ -1672,6 +1960,10 @@ export function SetupContractInbox() {
             <div className="flex gap-2">
               <button data-helix-control-id="workstation.panel.agent-access.setup-contract-inbox.review" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" onClick={() => { setSelectedId(request.request_id); setOpen(true); }}
                 className="rounded border border-cyan-300/40 px-2 py-1 text-xs text-cyan-100">Review</button>
+              {window.casimirDesktop?.recoverCodexGoal && request.connection_kind === "personal_stdio" &&
+                request.approval && (request.status === "approved" || request.status === "expired") &&
+                request.scopes.some(scope => scope.branch === "task_pairing")
+                ? recoveryButton(request.request_id) : null}
               {request.status === "approved" ? <button data-helix-control-id="workstation.panel.agent-access.setup-contract-inbox.revoke" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" disabled={busy}
                 onClick={() => void mutate(request, "revoke")}
                 className="rounded border border-rose-300/40 px-2 py-1 text-xs text-rose-100">Revoke</button> : null}
@@ -1679,6 +1971,14 @@ export function SetupContractInbox() {
           </div>)}
         </div>
       )}
+      {window.casimirDesktop?.recoverCodexGoal && previousCodexChats
+        .filter(chat => !requests.some(request => request.request_id === chat.request_id))
+        .map(chat => <div key={chat.request_id}
+          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 p-2">
+          <div><p className="font-medium">{chat.declared_task_summary}</p>
+            <p className="text-xs text-slate-400">Codex chat from a previous build · {chat.task_ref}</p></div>
+          {recoveryButton(chat.request_id)}
+        </div>)}
       {(selectedScopeContinuation ?? continuation)?.approval ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-cyan-300/25 p-2">
         <div><p className="font-medium">{selectedScopeContinuation
           ? "Selected-scope approval eligible across this verified private update"
@@ -1691,7 +1991,7 @@ export function SetupContractInbox() {
       {message ? <p role="status" className="mt-2 text-xs text-amber-200">{message}</p> : null}
       {selected && selectedWorkflowStatus === "approved" &&
         selected.scopes.some(scope => scope.branch === "companion_resident_session")
-        ? <CompanionResidentControl key={selected.request_id}
+        ? <CompanionResidentControl key={selected.request_id} profileRef={selected.profile_ref}
           requestId={selected.request_id}
           reviewRevision={selected.review_revision} /> : null}
       {selected ? <SetupContractDialog key={`${selected.request_id}:${selected.review_revision}:${reviewAttempt}`}
@@ -1721,10 +2021,22 @@ export function SetupContractInbox() {
           signedUpdateContinuation: selected.signed_update_continuation,
           approvalUntil: selected.approval
             ? new Date(selected.approval.expiresAtMs).toLocaleString() : null,
-          scopeLines: scopeLines(selected) }}
+          scopeLines: scopeLines(selected, friendNames) }}
         review={{ revision: selected.review_revision, requestedBranches: branches,
           reviewableUntilMs: selected.review_until_ms,
-          canApprove: selectedWorkflowStatus === "pending_owner_review" && !inspectionFailed }}
+          canApprove: selectedWorkflowStatus === "pending_owner_review" &&
+            !inspectionFailed && friendReviewReady }}
+        friendSelection={pendingFriendReview ? {
+          candidates: currentFriendCandidates ?? [], selectedIds: friendSelectedIds,
+          audienceSaved: selectedFriendScope?.branch === "friend_stream" &&
+            selectedFriendScope.audience.kind === "selected",
+          loading: friendCandidatesLoading,
+          error: friendCandidatesError,
+          onChange: ids => setFriendSelectedIds([...ids]),
+          onSave: () => void saveFriendSelection(),
+        } : undefined}
+        friendAgentControl={selectedFriendScope?.branch === "friend_stream" &&
+          selectedFriendScope.agent_control === "start_stop"}
         onSelectionChange={selectedWorkflowStatus === "pending_owner_review" && !inspectionFailed
           ? next => void mutate(selected, "revise", next) : undefined}
         onApprove={revision => {
@@ -1781,11 +2093,8 @@ export function SetupContractInbox() {
               id === "minecraft_player_selection" ||
               id === "minecraft_action_lease" ||
               id === "minecraft_command_authority") {
-            const scope = selected.scopes.find(row =>
-              id === "room_membership"
-                ? row.branch === "shared_room" || row.branch === "room_ai_release" ||
-                  row.branch === "minecraft_player" || row.branch === "minecraft_game"
-                : id === "room_ai_release"
+            const scope = id === "room_membership" ? membershipScope :
+              selected.scopes.find(row => id === "room_ai_release"
                   ? row.branch === "room_ai_release"
                   : row.branch === "minecraft_player" || row.branch === "minecraft_game");
             if (scope?.branch === "shared_room" || scope?.branch === "room_ai_release" ||

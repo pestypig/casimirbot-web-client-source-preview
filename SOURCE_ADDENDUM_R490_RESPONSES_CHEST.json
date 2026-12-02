@@ -1,0 +1,18 @@
+{
+  "canonical_commit": "dea42c253d0b996d0766855790ea25a0cff62e3e",
+  "scope": "CasimirBot review text, companion progress controls, and Window Preview regression tests for a Responses-selected chest transfer. This preview uses the native desktop APIs in the complete app.",
+  "files": [
+    {
+      "path": "client/src/components/agent-access/CompanionResidentControl.tsx",
+      "sha256": "76a59e437dfa1bf233d57cd7d163281629c1968fb9475c62436edb607b21d1b9"
+    },
+    {
+      "path": "client/src/components/agent-access/SetupContractInbox.tsx",
+      "sha256": "5f438b10bd7f0e4278c7842a15e12e8d19cfa0eb89491869be92f5ff2eb7ad06"
+    },
+    {
+      "path": "client/src/components/workstation/window-preview/WindowPreviewPanel.spec.tsx",
+      "sha256": "5300109a741d2df8ce9be7ed295291b315f8e70695b36c955c734a5b32b74f49"
+    }
+  ]
+}
