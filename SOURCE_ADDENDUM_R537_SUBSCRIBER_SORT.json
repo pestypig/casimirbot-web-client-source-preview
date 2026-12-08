@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "ebce90f04c77ccd430fa78b814f1897884555486",
+  "scope": "Homepage source describing the private R537 subscriber test. Media, imported components and website deployment are separate.",
+  "files": [
+    {
+      "path": "client/src/pages/market-landing.tsx",
+      "sha256": "b8621fd5d0cca2fc745e2f7d011ec74ed48c96f5d047286b206a93ff7a6c8b86"
+    }
+  ]
+}

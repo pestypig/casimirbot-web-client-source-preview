@@ -1,3 +1,7 @@
+### R537 subscriber sort
+
+Homepage source describing the private R537 subscriber test. Media, imported components and website deployment are separate. [Source inventory](SOURCE_ADDENDUM_R537_SUBSCRIBER_SORT.json)
+
 ## Website guide update after desktop .85
 
 The [website addendum](SOURCE_ADDENDUM_ALPHA85_WEBSITE.json) pins the getting-started guide to canonical commit `4beb2624da8a18bae604cc7bc339832dedfb5402`. It adds verified public pilot downloads and current availability notes. The signed desktop installer remains pinned to its own source commit; attended Minecraft/GPT Live is still unqualified. Earlier source inventories remain dated evidence.
