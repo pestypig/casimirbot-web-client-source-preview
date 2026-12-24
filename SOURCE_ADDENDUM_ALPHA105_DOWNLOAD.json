@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "8693758ddff0b0c5f0aa1312813bbf3394fc96e2",
+  "scope": "Match the published desktop installer and Minecraft downloads",
+  "files": [
+    {
+      "path": "client/site/site-download.tsx",
+      "sha256": "7aad272c714e89041961cf56b31d7110bc4fdda3e7d4090b46c611aff8e7c62c"
+    }
+  ]
+}

@@ -3,9 +3,9 @@ import { ArrowLeft, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { desktopReleaseStatusSchema, type DesktopReleaseStatus } from "@shared/desktop-release";
 
 const minecraftRelease = "https://github.com/pestypig/casimirbot-minecraft-releases/releases";
-const minecraftTag = "minecraft-1.21.8-desktop-alpha.100";
+const minecraftTag = "minecraft-1.21.8-desktop-alpha.105";
 const minecraftMods = [
-  { label: "Spike Companion", file: "HelixFabricCompanionSpike-0.1.0-feasibility.jar", sha256: "5f2ec999eaf103c4de3162766f27f5225659506748f44620104001ba354a8911" },
+  { label: "Spike Companion", file: "HelixFabricCompanionSpike-0.1.0-feasibility.jar", sha256: "db52581a07404ce1515fcd15e282b1f30166f3d8dbf75cca0c5a81d3fce95ba3" },
   { label: "World sensor", file: "HelixFabricSensor-0.4.19.jar", sha256: "811eccddad131f25a57b46aef33ed206b56a46728a6b6a15e596f56748b5b5ac" },
 ] as const;
 
@@ -74,7 +74,7 @@ export function SiteDownloadPage() {
               </div>
             ) : null}
           </div>
-          {release?.version === "0.1.0-alpha.100" && release.sha256 === "8cb1fdc42a9082ee78574c905f2dc786a0e61984ee2d32a421b64eecc5280321" && (
+          {release?.version === "0.1.0-alpha.105" && release.sha256 === "44c0ee1621cc8a798e54a5235902656c07744b380c71911dd167abf264dc9d50" && (
             <section id="spike-minecraft" aria-labelledby="spike-download-heading" className="mt-8 max-w-2xl">
               <h2 id="spike-download-heading" className="text-2xl font-semibold">Use Spike in Minecraft Java 1.21.8</h2>
               <p className="mt-3 leading-7 text-slate-300">Close Minecraft and place both JARs in your Fabric profile’s <code>mods</code> folder. Replace older copies of these two mods. Use Java 21, Fabric Loader 0.18.4 and Fabric API 0.136.1+1.21.8.</p>

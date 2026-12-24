@@ -1,3 +1,7 @@
+## Alpha.105 downloads · December 24, 2026
+
+The [download component](SOURCE_ADDENDUM_ALPHA105_DOWNLOAD.json) matches canonical commit `8693758ddff0b0c5f0aa1312813bbf3394fc96e2`. It shows the Spike companion and World sensor links when the approved installer version and SHA-256 match alpha.105. The [binaries and notices](https://github.com/pestypig/casimirbot-minecraft-releases/releases/tag/minecraft-1.21.8-desktop-alpha.105) are distributed separately. Earlier selections still apply to other files.
+
 ## Workstation panels and companion controls · December 24, 2026
 
 These [selected revisions](SOURCE_ADDENDUM_ALPHA105_SELECTION.json) match canonical commit `af2d3b3ecfd0f5b79875bb7618bde585885d0c2a`. The inventories below still apply to all other paths. This excerpt omits dependencies including private host services, additional shared modules and runtime assets. It cannot build the product on its own. Source availability does not grant access to a device or prove release acceptance.
