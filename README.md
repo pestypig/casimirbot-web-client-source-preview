@@ -1,3 +1,7 @@
+## Spike homepage and version-matched download presentation · December 24, 2026
+
+The [selected files](SOURCE_ADDENDUM_20261224.json) match canonical commit `5ed5386c7df2afde78fed6774aa6d07bdb6b5094`. All other files retain their earlier revisions. This partial source preview omits parts of the application, runtime dependencies and media. It does not establish release approval, hardware safety or live service access.
+
 ### R537 subscriber sort
 
 Homepage source describing the private R537 subscriber test. Media, imported components and website deployment are separate. [Source inventory](SOURCE_ADDENDUM_R537_SUBSCRIBER_SORT.json)

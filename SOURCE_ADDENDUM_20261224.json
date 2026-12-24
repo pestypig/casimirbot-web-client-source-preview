@@ -1,0 +1,26 @@
+{
+  "canonical_commit": "5ed5386c7df2afde78fed6774aa6d07bdb6b5094",
+  "scope": "Spike homepage and version-matched download presentation",
+  "files": [
+    {
+      "path": "client/site/site-download.tsx",
+      "sha256": "d1f0277a5c30878c3dc8a891c73b6242a1d1cd7b06a594293b14afa056cb84d4"
+    },
+    {
+      "path": "client/src/pages/market-landing.tsx",
+      "sha256": "f54578505400d3a4be11dcad29673522f4e2285d5f5a8a2a96bcd74708aa4d48"
+    },
+    {
+      "path": "client/src/pages/market-home.html",
+      "sha256": "9c313192b654f2b12622aeb015735b33233fd940a3845c6867a90278bcece2e2"
+    },
+    {
+      "path": "client/src/pages/market-home.css",
+      "sha256": "1671c5632d82cd784607f2c35c9d471dc01a8e7159797f51fb48b7ebda3de1c6"
+    },
+    {
+      "path": "client/site/index.html",
+      "sha256": "3209d6a41420053ecca8e9b31a0d3f270b06ae516d81181c5da9208d4cb3a6a2"
+    }
+  ]
+}

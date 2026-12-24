@@ -1,0 +1,96 @@
+<div class="cb-home">
+  <a class="cb-skip" href="#spike-demo">Skip to main content</a>
+  <header class="cb-shell cb-nav">
+    <a class="cb-brand" href="/" aria-label="CasimirBot home"><img src="/icons/helix-arrow.svg" width="32" height="32" alt="">CasimirBot</a>
+    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#membership">Membership</a><a href="/remote-work/pilot">Jobs</a><a class="cb-account" href="/account">Account</a></nav>
+  </header>
+  <main id="spike-demo" class="cb-shell">
+    <section class="cb-hero" aria-labelledby="home-title">
+      <div>
+        <h1 id="home-title">Meet Spike, your Minecraft companion.</h1>
+        <p>Ask Spike to sort supplies and tell it which chests to leave alone. Review the job in Helix Ask, then watch Spike walk, move items and check the result.</p>
+        <div class="cb-actions"><a class="cb-button" href="/download">Download for Windows <span aria-hidden="true">↓</span></a><a href="#membership">What $5 includes</a></div>
+      </div>
+      <figure class="cb-demo">
+        <iframe width="1920" height="1080" src="https://www.youtube-nocookie.com/embed/RJv8hQ5tvLQ" title="Spike in Minecraft — CasimirBot showcase" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        <figcaption id="demo-caption"><span>Spike in Minecraft Java Edition</span><a href="https://youtu.be/RJv8hQ5tvLQ">Watch on YouTube ↗</a></figcaption>
+      </figure>
+    </section>
+
+    <section class="cb-row" id="how-it-works" aria-labelledby="connected-title">
+      <h2 id="connected-title">How an agent works with your software</h2>
+      <div class="cb-prose">
+        <p>A reasoning model can choose a plan and revise it when conditions change. A program knows its own state and how to carry out its operations. An adapter connects the two. It describes the available actions, supplies observations with their sources, and returns a receipt after each action. The agent can check what happened before choosing again.</p>
+        <p>The Windows app shows the conversation, the proposed job and its results. CasimirBot.com connects accounts, devices and services. A connection identifies who is asking. A job contract records what the operator actually allows.</p>
+      </div>
+    </section>
+
+    <section class="cb-proof" id="app-in-action" aria-labelledby="proof-title">
+      <div class="cb-prose">
+        <h2 id="proof-title">“Sort mud and leave the portal chest alone.”</h2>
+        <p>In an earlier chest-sorting test (R533), Codex planned the job and two Responses calls ranked the batches. The Minecraft mod handled walking, moving inventory and checking each move. Spike moved 16 mud in four batches and returned to waiting for instructions.</p>
+        <p>The two ranking calls together cost <strong>$0.000094</strong> at the model provider. The adapter already knows how to walk to a chest and move a stack, so the model can spend its turns deciding which batch comes next.</p>
+      </div>
+      <div class="cb-counts">
+        <table><caption>Saved Minecraft inventories</caption><thead><tr><th scope="col">Chest</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody>
+          <tr><th scope="row">West source</th><td>8</td><td>0</td></tr>
+          <tr><th scope="row">East source</th><td>8</td><td>0</td></tr>
+          <tr><th scope="row">Destination</th><td>62</td><td>78</td></tr>
+          <tr><th scope="row">Protected portal</th><td colspan="2">Untouched</td></tr>
+        </tbody></table>
+      </div>
+    </section>
+
+    <section class="cb-row" aria-labelledby="permission-title">
+      <h2 id="permission-title">Who can act, where, and for how long?</h2>
+      <div class="cb-prose">
+        <p>You describe the outcome in Helix Ask. The agent proposes a job specifying the world, objects, permitted actions and expiry. You review it before Spike changes an inventory. That lets you approve a sort while keeping the portal chest out of reach. When the contract expires, another action needs fresh authorization.</p>
+        <h3>From Minecraft to robotics</h3>
+        <p>Minecraft keeps moving while Spike plans. Imagine a creature crossing a doorway while Spike approaches. Even if the doorway looks clear again when the answer arrives, the crossing matters.</p>
+        <p>Spike currently uses one planner. We’re exploring <strong>concurrent reasoning</strong>, where perception and safety checks keep running during an approved move. An adviser could look ahead while a reviewer checks assumptions. Only the primary planner could choose the next step, and a change in the path could invalidate that choice.</p>
+        <p>The same design could help a warehouse robot. Its local controller could stop for a person in the aisle while the planner works out a new route. You can explore a simulated sorting job in CasimirBot today.</p>
+        <p><a href="/remote-work">See the simulated sorting job and its receipt</a></p>
+      </div>
+    </section>
+
+    <section class="cb-context" aria-labelledby="context-title">
+      <h2 id="context-title">Context that changes with the world</h2>
+      <div class="cb-solar">
+        <figure><a href="/media/star-watcher-hek-2026-12-08.webp" aria-label="Enlarge the December 8 Star Watcher catalog plot"><img loading="lazy" width="640" height="642" src="/media/star-watcher-hek-2026-12-08.webp" alt="Star Watcher plots 82 catalog reports on a solar disk. Several reports share a location."></a><figcaption>Star Watcher · 24 hours ending December 8, 2026 at 18:00 UTC</figcaption></figure>
+        <div class="cb-prose">
+          <h3>Star Watcher follows the Sun</h3>
+          <p>A solar event has a time, a reported position and a source. Star Watcher refreshes those records so an agent can look up what was observed during the period you ask about. The plot shows where events were reported. A scheduled research agent can also prepare a dated edition for review and delivery to opted-in inboxes.</p>
+          <div class="cb-links"><a href="/api/star-watcher/daily-events">Current solar reports ↗</a><a href="/context/research/journal">Research journal ↗</a></div>
+          <h3>Share a reference or join a room</h3>
+          <p>Friends can exchange messages and send a physics glyph with its question and context attached. In a connected Discord room, GPT Live can speak about the program source the host shares. Room membership identifies participants. Sending their audio requires their consent, and taking an action requires its own permission. <a href="/discord">Discord room guide</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cb-row" aria-labelledby="mcp-title">
+      <h2 id="mcp-title">Bring CasimirBot into an AI chat</h2>
+      <div class="cb-prose">
+        <p>Try asking a chat that can open links, <q>Read casimirbot.com/llms.txt and find the sources for my question.</q> A host that supports the Model Context Protocol (MCP) can also connect to CasimirBot’s public, read-only tools.</p>
+        <p>Account tools use a separate authorization. For example, CasimirBot Device Check is distributed through the app’s local Codex marketplace. Its manifest names the read-only tools for checking a paired device, and its account connection requires OAuth consent. The packaged listing currently keeps installation disabled. Other compatible hosts can connect to the public tools through MCP.</p>
+        <div class="cb-links"><a href="/llms.txt">Public context brief</a><a href="/mcp/public-context">Public MCP endpoint</a><a href="/agent-access">Connection guide</a><a href="/developers">Build an adapter</a></div>
+      </div>
+    </section>
+
+    <section class="cb-membership" id="membership" aria-labelledby="membership-title">
+      <div>
+        <h2 id="membership-title">Personal membership</h2>
+        <p class="cb-price"><strong>$5</strong> USD / month</p>
+        <p>Includes applicable tax. U.S. billing address required. Renews monthly until canceled.</p>
+        <a href="/account" class="cb-button">Review membership <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="cb-prose">
+        <h3>Hosted Spike is included</h3>
+        <p>Sign in to the Windows app, authorize your device and open Helix Ask. Your membership includes the hosted model connection, so you can start without installing Codex or entering an API key.</p>
+        <p>Hosted Spike reasoning, managed text, eligible room voice and research briefs draw on <strong>one shared $1 allowance</strong> for measured provider cost each paid month. The total monthly cap is $5 and overage is off. Membership revenue also supports hosting, development and support.</p>
+        <p><strong>Using your own model?</strong> Pair a Codex chat to use your own Codex plan, or connect a supported provider with your own API key and pay that provider. Each route uses the permissions you grant for the job.</p>
+        <div class="cb-links"><a href="/terms">Membership terms</a><a href="/privacy">Privacy notice</a></div>
+      </div>
+    </section>
+  </main>
+  <footer class="cb-shell cb-footer"><a href="/" class="cb-brand">CasimirBot</a><nav aria-label="More about CasimirBot"><a href="/getting-started">Getting started</a><a href="/download">Downloads</a><a href="https://github.com/pestypig/casimirbot-platform-overview#open-source-and-the-private-platform-repository">Open source ↗</a><a href="/account">Account</a></nav></footer>
+</div>

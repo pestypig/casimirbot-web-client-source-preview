@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { desktopReleaseStatusSchema, type DesktopReleaseStatus } from "@shared/desktop-release";
 
+const minecraftRelease = "https://github.com/pestypig/casimirbot-minecraft-releases/releases";
+const minecraftTag = "minecraft-1.21.8-desktop-alpha.100";
+const minecraftMods = [
+  { label: "Spike Companion", file: "HelixFabricCompanionSpike-0.1.0-feasibility.jar", sha256: "5f2ec999eaf103c4de3162766f27f5225659506748f44620104001ba354a8911" },
+  { label: "World sensor", file: "HelixFabricSensor-0.4.19.jar", sha256: "811eccddad131f25a57b46aef33ed206b56a46728a6b6a15e596f56748b5b5ac" },
+] as const;
+
 type ReleaseState =
   | { kind: "loading" }
   | { kind: "error" }
@@ -67,6 +74,22 @@ export function SiteDownloadPage() {
               </div>
             ) : null}
           </div>
+          {release?.version === "0.1.0-alpha.100" && release.sha256 === "8cb1fdc42a9082ee78574c905f2dc786a0e61984ee2d32a421b64eecc5280321" && (
+            <section id="spike-minecraft" aria-labelledby="spike-download-heading" className="mt-8 max-w-2xl">
+              <h2 id="spike-download-heading" className="text-2xl font-semibold">Use Spike in Minecraft Java 1.21.8</h2>
+              <p className="mt-3 leading-7 text-slate-300">Close Minecraft and place both JARs in your Fabric profile’s <code>mods</code> folder. Replace older copies of these two mods. Use Java 21, Fabric Loader 0.18.4 and Fabric API 0.136.1+1.21.8.</p>
+              <ul className="mt-4 space-y-3">
+                {minecraftMods.map(mod => (
+                  <li key={mod.file}>
+                    <a className="inline-flex min-h-11 items-center gap-2 text-cyan-200 underline" href={`${minecraftRelease}/download/${minecraftTag}/${mod.file}`}><Download aria-hidden="true" className="h-4 w-4" /> Download {mod.label} JAR</a>
+                    <div className="break-all font-mono text-xs text-slate-400">SHA-256 {mod.sha256}</div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 leading-7 text-slate-300">With an active $5 membership, link the app in <strong>Account &amp; Sessions</strong> and approve managed text. Open your world and select it in CasimirBot. In <strong>Helix Ask → CasimirBot Agent</strong>, type “Spike, move five cobblestone into the empty chest.” Review the source and destination before approving the move. Hosted reasoning uses your included allowance. You can use this typed workflow without installing Codex or supplying a personal API key.</p>
+              <a className="mt-3 inline-flex text-cyan-200 underline" href={`${minecraftRelease}/tag/${minecraftTag}`}>Minecraft release notes, checksums and notices</a>
+            </section>
+          )}
         </section>
       </div>
     </main>
