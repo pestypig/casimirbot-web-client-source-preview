@@ -18,11 +18,9 @@ const readableError = (error: string) => ({
   runtime_identity_changed: "The selected runtime differs from the supported reference. Reconnect the compatible installation; unknown model code will not run.",
   storage_must_be_outside_runtime: "Choose an output location outside the Music-AI installation, such as the root of J:.",
 } as Record<string, string>)[error] ?? error;
-const prompts = {
-  "Dark glass": "Spacious dark ambient pads, evolving glassy shimmer, airy granular clouds, slow filter movement and long reverb tails. Sparse sustained harmonic washes.",
-  "Warm haze": "Warm hazy analog pads, softly detuned sustained chords, tape texture and slow breathing movement.",
-  "Air and dust": "Airy noise-based ambience, delicate granular dust, filtered breathy swells, minimal pitched content.",
-};
+import {studioSettings,studioTextures as prompts} from "@shared/panel-music";
+import {TextureControls} from "./TextureControls";
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 export function LocalMusicStudio({ onLegacy }: { onLegacy: () => void }) {
   const [revision, setRevision] = useState(() => readCachedAccountProfileIdentity().revision);
   useEffect(() => {
@@ -50,10 +48,13 @@ function LocalMusicStudioSession({ onLegacy }: { onLegacy: () => void }) {
   }, [current]);
   const [state, setState] = useState<MusicStudioState>();
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  const [prompt, setPrompt] = useState(prompts["Dark glass"]), [noMelody, setNoMelody] = useState(true);
-  const [variation, setVariation] = useState(.35), [baseSeed, setBaseSeed] = useState(161803);
-  const [variationSeed, setVariationSeed] = useState(424242), [seconds, setSeconds] = useState(15);
-  const [start, setStart] = useState(0), [level, setLevel] = useState(-9), [cutoff, setCutoff] = useState(300);
+  const draft=usePanelDraft("prepare_music");
+  const [initial]=useState(()=>draft && studioSettings(draft.settings));
+  const [prompt, setPrompt] = useState(initial?.synthesis.prompt ?? prompts["Dark glass"]);
+  const [noMelody, setNoMelody] = useState(initial?.synthesis.no_lead_melody ?? true);
+  const [variation, setVariation] = useState(initial?.synthesis.variation ?? .35), [baseSeed, setBaseSeed] = useState(initial?.synthesis.base_seed ?? 161803);
+  const [variationSeed, setVariationSeed] = useState(initial?.synthesis.variation_seed ?? 424242), [seconds, setSeconds] = useState(initial?.clip.duration_seconds ?? 15);
+  const [start, setStart] = useState(0), [level, setLevel] = useState(initial?.mix.synth_level_db ?? -9), [cutoff, setCutoff] = useState(initial?.mix.synth_highpass_hz ?? 300);
   const [bass, setBass] = useState(""), [drums, setDrums] = useState("");
   const [takeId, setTakeId] = useState(""); const [urls, setUrls] = useState<Record<string, string>>({});
   const [bindingId, setBindingId] = useState(""), [bindingEpoch, setBindingEpoch] = useState(1);
@@ -183,12 +184,10 @@ function LocalMusicStudioSession({ onLegacy }: { onLegacy: () => void }) {
       <p className="text-sm">{state?.grant ? `${state.grant.remaining} generation attempts remaining · expires ${new Date(state.grant.expiresAt).toLocaleTimeString()}` : "No active session. Approval happens in a native dialog."}</p>
     </section>
     <section className="space-y-3 rounded-lg border border-slate-700 p-4"><h2 className="font-medium">3 · Synth texture and variation</h2>
-      <select aria-label="Texture preset" className="rounded bg-slate-800 p-2" onChange={e => setPrompt(prompts[e.target.value as keyof typeof prompts])}>
-        {Object.keys(prompts).map(p => <option key={p}>{p}</option>)}</select>
-      <textarea aria-label="Texture description" className="min-h-24 w-full rounded bg-slate-800 p-3" value={prompt} onChange={e => setPrompt(e.target.value)} />
-      <label className="flex gap-2"><input type="checkbox" checked={noMelody} onChange={e => setNoMelody(e.target.checked)} />Ask for atmosphere without a lead melody</label>
-      <label className="block">Variation: {variation.toFixed(2)}<input aria-label="Variation" className="block w-full" type="range" min="0" max="1" step=".05" value={variation} onChange={e => setVariation(Number(e.target.value))} /></label>
-      <p className="text-xs text-slate-400">0 repeats base starting noise; 1 uses variation-seed noise fully. This changes only synth, not a percentage of notes. Keep both seeds fixed to compare amounts.</p>
+      <TextureControls initial={draft?.settings.texture} onPreset={texture=>setPrompt(prompts[texture])}
+        noMelody={noMelody} onMelody={setNoMelody} variation={variation} onVariation={setVariation}>
+        <textarea aria-label="Texture description" className="min-h-24 w-full rounded bg-slate-800 p-3" value={prompt} onChange={e => setPrompt(e.target.value)} />
+      </TextureControls>
       <div className="grid gap-3 sm:grid-cols-2">{number("Base seed", baseSeed, setBaseSeed, 0, 4294967295)}{number("Variation seed", variationSeed, setVariationSeed, 0, 4294967295)}</div>
       <Button variant="outline" onClick={() => setVariationSeed(crypto.getRandomValues(new Uint32Array(1))[0])}>Pick another variation seed</Button>
       <div className="grid gap-3 sm:grid-cols-2">{number("Synth level (dB)", level, setLevel, -30, 0)}{number("Synth low-cut (Hz)", cutoff, setCutoff, 80, 1500, 10)}</div>

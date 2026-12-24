@@ -2,7 +2,7 @@ import { createWithEqualityFn } from "zustand/traditional";
 import { subscribeNavPose } from "@/lib/nav-pose-channel";
 import type { NavFrame, NavigationPose, MovementEpisodeEvent, NavigationDiagnosticPayload } from "@shared/schema";
 
-const AU_M = 149_597_870_000;
+import {makeSimPose} from "@shared/navigation-sample";
 const STALE_FALLBACK_MS = 1500;
 const now = () => Date.now();
 
@@ -41,30 +41,6 @@ const postNavigationTrace = async (payload: NavigationTraceEnvelope): Promise<bo
     return false;
   }
 };
-
-/** Simple heliocentric circular sim for placeholder signal. */
-function makeSimPose(timestamp_ms: number): NavigationPose {
-  const t = timestamp_ms / 1000;
-  const omega = (2 * Math.PI) / (365.25 * 24 * 3600); // 1 rev/year
-  const radius = AU_M;
-
-  const x = radius * Math.cos(omega * t);
-  const y = radius * Math.sin(omega * t);
-  const z = 0.02 * AU_M * Math.sin(omega * t * 5);
-  const vx = -radius * omega * Math.sin(omega * t);
-  const vy = radius * omega * Math.cos(omega * t);
-  const vz = 0.02 * AU_M * 5 * omega * Math.cos(omega * t * 5);
-
-  const heading = (Math.atan2(vy, vx) * 180) / Math.PI;
-
-  return {
-    timestamp_ms,
-    frame: "simulation",
-    position_m: [x, y, z],
-    velocity_mps: [vx, vy, vz],
-    heading_deg: (heading + 360) % 360,
-  };
-}
 
 type Source = "sim" | "derived" | "server";
 

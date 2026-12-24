@@ -1,11 +1,9 @@
+import {RESEARCH_PAPER_TO_PROPOSAL_DEMO} from "@shared/paper-demo-definition";
 import type { ScientificEvidenceWorkflowStatus } from "@/components/helix/ask-console/ScientificEvidenceWorkflowStatus";
 import { collectScientificEvidenceWorkflowStatusesFromPayload } from "@/store/useScientificEvidenceWorkflowStore";
 import {
-  HELIX_WORKFLOW_DEMO_SCHEMA,
   HELIX_WORKFLOW_QTE_SCHEMA,
-  RESEARCH_PAPER_TO_PROPOSAL_DEMO_ID,
   createEmptyHelixWorkflowDemoEvidence,
-  type HelixWorkflowDemoDefinitionV1,
   type HelixWorkflowDemoEvidenceV1,
   type HelixWorkflowDemoSessionV1,
   type HelixWorkflowDemoStepRetryV1,
@@ -58,63 +56,7 @@ const latestStableEvidenceRef = (refs: readonly string[]): string | null => {
   return refs[refs.length - 1]?.trim() || null;
 };
 
-export const RESEARCH_PAPER_TO_PROPOSAL_DEMO: HelixWorkflowDemoDefinitionV1 = {
-  schema: HELIX_WORKFLOW_DEMO_SCHEMA,
-  id: RESEARCH_PAPER_TO_PROPOSAL_DEMO_ID,
-  title: "Research paper to proposal",
-  description: "Use bounded scholarly evidence, promote an exact equation row, reflect it diagnostically, audit provenance, then prepare a gated postulate proposal.",
-  steps: [
-    {
-      id: "paper_lookup",
-      title: "Find a bounded paper",
-      shortLabel: "Paper",
-      description: "Select a scholarly record with an accessible PDF or full-text affordance.",
-      prompt: "Find one PDF-accessible primary paper for this workflow objective: \"{{research_topic}}\". Do not send the entire objective as the scholarly query. First derive one short, specific query of at most 12 words from its most distinctive scientific terms, then search. If that query has no usable topic-relevant paper, make one narrower retry. Select exactly one paper, fetch or materialize its full text, and report its canonical identity, DOI or arXiv ID when available, PDF/full-text affordance, and stable source refs.",
-    },
-    {
-      id: "pdf_page_render",
-      title: "Render a PDF page",
-      shortLabel: "Page",
-      description: "Materialize a page image with a stable source id, page number, and provenance.",
-      prompt: "Continue from the selected paper evidence ref `{{paper_ref}}` for the pinned workflow objective: \"{{research_topic}}\". Mount PDF page 2 in Image Lens as a source only. Do not inspect, crop, OCR, analyze, extract, or read it yet. Report only whether typed page-mount evidence was created, including its page/source refs.",
-    },
-    {
-      id: "ocr_math_candidate",
-      title: "Find a math candidate",
-      shortLabel: "OCR/math",
-      description: "Inspect a rendered page and retain a typed OCR or equation-candidate observation.",
-      prompt: "Continue from selected-paper evidence ref `{{paper_ref}}`, retained rendered-page evidence ref `{{rendered_page_ref}}`, and the pinned workflow objective: \"{{research_topic}}\". The retained page ref is a provenance anchor; use it as the Image Lens `source_id` only when the active source also carries materializable page-image data. Inspect only the already mounted PDF page 2 with Image Lens. If its image bytes are unavailable after a runtime restart, re-materialize page 2 directly from the canonical DOI, arXiv identifier, or canonical paper URL in the typed paper evidence or pinned objective, without a broad lookup or selecting another paper. Then run `visual_analysis.inspect_image_region` on page 2 to extract the first displayed equation as observation-only evidence. Do not run `docs-viewer.search_docs`. If page 2 has no OCR or LaTeX candidate, stop this turn with the typed blocker; the workflow will choose at most one bounded adjacent-page retry. Report the source id, page number, bbox or crop ref, extraction status, and OCR or LaTeX candidate refs. The visual capability output is evidence only, not an assistant answer.",
-    },
-    {
-      id: "exact_row_promotion",
-      title: "Promote the exact row",
-      shortLabel: "Promote",
-      description: "Crop only a clean equation row and promote it only when exact-row admissibility is supported.",
-      prompt: "Continue from the typed equation-candidate evidence ref `{{ocr_math_candidate_ref}}`. Use Image Lens to crop only the exact equation row and promote it only if the row crop supports exact equation admissibility; otherwise return the typed blocker without promoting fragments.",
-    },
-    {
-      id: "graph_reflection",
-      title: "Reflect to the theory graph",
-      shortLabel: "Reflect",
-      description: "Attach promoted evidence as diagnostic context, without upgrading its authority.",
-      prompt: "Reflect the promoted exact equation-row evidence ref `{{promoted_equation_ref}}` to the Theory Badge Graph. Keep the claim boundary diagnostic-only unless stronger authority is explicitly supported, and return the typed graph-reflection refs.",
-    },
-    {
-      id: "provenance_audit",
-      title: "Audit provenance",
-      shortLabel: "Audit",
-      description: "Name the retained paper, page, crop, evidence depth, and graph reflection chain.",
-      prompt: "Audit the retained scientific evidence chain ending at graph-reflection evidence ref `{{graph_reflection_ref}}`. Tell me which paper, page, equation, crop ref, evidence depth, and graph-reflection refs are in use, using the latest typed sidecar/workbench state rather than prose memory.",
-    },
-    {
-      id: "proposal_handoff",
-      title: "Prepare the gated proposal",
-      shortLabel: "Proposal",
-      description: "Draft a traceable postulate proposal and enter the existing review/submission gate.",
-      prompt: "/postulate Draft a proposal from the audited scientific evidence chain ref `{{provenance_audit_ref}}`. State the diagnostic claim boundary, cite the promoted row, page render, graph reflection, and provenance refs, identify the unresolved uncertainty, and submit only through the existing postulate review gate.",
-    },
-  ],
-};
+export {RESEARCH_PAPER_TO_PROPOSAL_DEMO};
 
 const collectTypedRecords = (payload: unknown, schema: string): RecordLike[] => {
   const matches: RecordLike[] = [];

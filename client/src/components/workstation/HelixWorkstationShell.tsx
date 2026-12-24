@@ -1,3 +1,7 @@
+import {useSubscriberPreviewSelection} from "@/lib/workstation/subscriberPreviewSelection";
+import {captureAccountOperationScope} from "@/lib/workstation/accountOperationScope";
+import {activityBatchSize} from "@shared/subscriber-agent-activity";
+import {chatIndexResult} from "@shared/subscriber-chat-index";
 import React, {
   useCallback,
   useEffect,
@@ -225,7 +229,61 @@ export function HelixWorkstationShell({
     [activeChatId, sessions],
   );
   const activeContextId = activeSession?.contextId ?? HELIX_ASK_CONTEXT_ID.desktop;
-  const activeTitle = titleFromSession(activeSession, newChatLabel);
+  const chat=useSubscriberPreviewSelection(state=>state.chat);
+  const profile=chat?.profile;
+  const [directory,setDirectory]=useState<{profile:string;rows:Map<string,{title:string;count:number}>}>();
+  const ids=sessionListOpen && profile ? JSON.stringify(helixSessions.map(session=>session.id)) : "";
+  useEffect(()=>{
+    const inspect=window.casimirDesktop?.subscriberAgentChat;
+    setDirectory(undefined);
+    if(!profile || !ids || !inspect || !activeChatId)return;
+    const current=captureAccountOperationScope();
+    let cancelled=false;
+    const requested:string[]=JSON.parse(ids);
+    void (async()=>{
+      const rows=new Map<string,{title:string;count:number}>();
+      for(let i=0;i<requested.length;i+=activityBatchSize){
+        const conversations=requested.slice(i,i+activityBatchSize);
+        const raw=await inspect(activeChatId,{operation:"inspect_chat_index",profile,conversations}).catch(()=>null);
+        if(cancelled || !current())return;
+        const result=chatIndexResult.safeParse(raw);
+        if(!result.success || result.data.profile!==profile)return;
+        for(const row of result.data.rows){
+          if(!conversations.includes(row.conversation) || rows.has(row.conversation))return;
+          rows.set(row.conversation,row);
+        }
+      }
+      if(!cancelled && current())setDirectory({profile,rows});
+    })();
+    return ()=>{cancelled=true};
+  },[ids,profile,activeChatId]);
+  const agentSummary=useCallback((id:string)=>chat?.conversation===id?chat:
+    directory && directory.profile===profile?directory.rows.get(id):undefined,[chat,directory,profile]);
+  const displayTitle=useCallback((session?:ChatSession)=>{
+    const summary=session && agentSummary(session.id);
+    if(!session || !summary?.title)return titleFromSession(session,newChatLabel);
+    const name=session.title.trim();
+    return !name || name==="New chat" || name===newChatLabel ? summary.title : name;
+  },[agentSummary,newChatLabel]);
+  const activeTitle = displayTitle(activeSession);
+  const adaptive=layoutVariant==="desktop" && !!chat && !chatDock.collapsed &&
+    guideContext.activePanelId==="project-window-preview";
+  const [widthMode,setWidthMode]=useState<"auto"|"manual"|"chat"|"split">("auto");
+  useEffect(()=>{
+    if(layoutVariant!=="mobile")return;
+    const reveal=()=>setMobileSurface("ask");
+    window.addEventListener("helix:reveal-agent-composer",reveal);
+    return ()=>window.removeEventListener("helix:reveal-agent-composer",reveal);
+  },[layoutVariant]);
+  const [viewport,setViewport]=useState(window.innerWidth);
+  useEffect(()=>{
+    const update=()=>setViewport(window.innerWidth);
+    window.addEventListener("resize",update);
+    return ()=>window.removeEventListener("resize",update);
+  },[]);
+  const focusChat=widthMode==="chat" || (widthMode==="auto" && !chat?.preview);
+  const dockWidth=adaptive && widthMode!=="manual" ?
+    clampDockWidth(Math.min(viewport-320,viewport*(focusChat ? .55 : .38))) : chatDock.widthPx;
 
   useEffect(() => {
     if (!chatStoreHydrated) return;
@@ -321,9 +379,9 @@ export function HelixWorkstationShell({
       const target = sessions[sessionId];
       if (!target) return;
       setRenamingSessionId(sessionId);
-      setRenameDraft(titleFromSession(target, newChatLabel));
+      setRenameDraft(displayTitle(target));
     },
-    [newChatLabel, sessions],
+    [displayTitle, sessions],
   );
 
   const handleCommitRenameSession = useCallback(
@@ -369,6 +427,14 @@ export function HelixWorkstationShell({
           {t("workstation.shell.sessionEyebrow")}
         </p>
       </div>
+      {adaptive && <select aria-label="Chat and Window Preview layout" value={widthMode}
+        className="rounded-md border border-white/10 bg-slate-900 p-1 text-xs text-slate-300"
+        onChange={event=>setWidthMode(event.target.value as typeof widthMode)}>
+        <option value="auto">Auto layout</option>
+        <option value="chat">Focus chat</option>
+        <option value="split">Focus preview</option>
+        <option value="manual">Custom width</option>
+      </select>}
       {layoutVariant === "desktop" ? (
         <button
           type="button"
@@ -407,8 +473,8 @@ export function HelixWorkstationShell({
           <div className="space-y-2">
             {helixSessions.map((session) => {
               const selected = session.id === activeSession?.id;
-              const title = titleFromSession(session, newChatLabel);
-              const messageCount = session.messages.length;
+              const title = displayTitle(session);
+              const messageCount = session.messages.length + (agentSummary(session.id)?.count ?? 0);
               return (
                 <div
                   key={session.id}
@@ -505,7 +571,7 @@ export function HelixWorkstationShell({
                     }}
                     aria-label={t("workstation.shell.clearChat", { title })}
                     title={t("workstation.shell.clearChatTitle")}
-                    disabled={messageCount === 0}
+                    disabled={session.messages.length === 0}
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-300/20 bg-amber-500/10 text-amber-100 hover:border-amber-200/50 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <Eraser className="h-3.5 w-3.5" />
@@ -536,7 +602,7 @@ export function HelixWorkstationShell({
     </div>
   ) : null;
 
-  const visibleWidth = chatDock.collapsed ? 56 : resizePreviewWidth ?? chatDock.widthPx;
+  const visibleWidth = chatDock.collapsed ? 56 : resizePreviewWidth ?? dockWidth;
 
   if (layoutVariant === "mobile") {
     const showingWorkstation = mobileSurface === "workstation";
@@ -670,8 +736,8 @@ export function HelixWorkstationShell({
         <WorkstationResizeRail
           onResizeStart={() => {
             if (chatDock.collapsed) return;
-            resizeStartWidthRef.current = chatDock.widthPx;
-            setResizePreviewWidth(chatDock.widthPx);
+            resizeStartWidthRef.current = dockWidth;
+            setResizePreviewWidth(dockWidth);
           }}
           onResizePreview={(deltaX) => {
             if (chatDock.collapsed) return;
@@ -684,6 +750,7 @@ export function HelixWorkstationShell({
             }
             const nextWidth = clampDockWidth(resizeStartWidthRef.current + deltaX);
             setResizePreviewWidth(null);
+            if(adaptive)setWidthMode("manual");
             setChatDockWidth(nextWidth);
           }}
           onResizeCancel={() => {

@@ -1,0 +1,242 @@
+{
+  "canonical_commit": "af2d3b3ecfd0f5b79875bb7618bde585885d0c2a",
+  "scope": "Workstation panels and companion controls",
+  "files": [
+    {
+      "path": "client/src/components/DeepMixingSolarView.tsx",
+      "sha256": "e2363c1e5320a1a555922c7c24a6add36ac07963701c5511a1da63dafe4e0c3e"
+    },
+    {
+      "path": "client/src/components/DocViewerPanel.tsx",
+      "sha256": "5578848561318f7b7a8b40797bef1520f819fd11c4c9e5a0bae1adbdfe21f9b4"
+    },
+    {
+      "path": "client/src/components/ElectronOrbitalPanel.tsx",
+      "sha256": "3ddad4ad538b1b9550fed7d6fdfafe72654ca7f160a1f79e2f7cdfa2bbb34e24"
+    },
+    {
+      "path": "client/src/components/HelixTsnPanel.tsx",
+      "sha256": "e569096a58dd70ed24016eda3fc5f06b3f90df1180a18face11af7c23852391b"
+    },
+    {
+      "path": "client/src/components/LumaPanel.tsx",
+      "sha256": "deb3154bc0a4ae7474da3ff6b85cb4821fa2fb939f0967e2d271ee83fb5f8a02"
+    },
+    {
+      "path": "client/src/components/NavPoseHUD.tsx",
+      "sha256": "967ba91eb0a611ca2626319875d9e8c8f1125d61febef021af38c525ba46b60a"
+    },
+    {
+      "path": "client/src/components/Nhm2SolveStatePanel.tsx",
+      "sha256": "408b6644f436fdd82cf96836a4680d77a812d512feb1f5f6046effa746697811"
+    },
+    {
+      "path": "client/src/components/RemoveBgEdgesPanel.tsx",
+      "sha256": "06af53dfd975db61a6e3a378b1c1fd2f6c9e524068a37ed0373e6929959e4f8f"
+    },
+    {
+      "path": "client/src/components/SolarGlobePanel.tsx",
+      "sha256": "de7533598051d7c85e987587bed0cf69941bc9b4678a09294ffdee6319c09e84"
+    },
+    {
+      "path": "client/src/components/StellarLsrPanel.tsx",
+      "sha256": "02c1428583a6ee25bafcf082ee699b9a6e77155239af3c2379fe2aee50ee912d"
+    },
+    {
+      "path": "client/src/components/TokamakSimulationPanel.tsx",
+      "sha256": "a2c866791d044687505f763117fd10dd12ebd49bce98ea62aab6ed4472779809"
+    },
+    {
+      "path": "client/src/components/__tests__/helix-workstation-shell-mobile.spec.tsx",
+      "sha256": "d56646711e5e3187697e3db38ccdf0f227415d8baad2ede0c0845f85862c82b5"
+    },
+    {
+      "path": "client/src/components/agent-access/CompanionResidentControl.tsx",
+      "sha256": "09c66f3c2378e08049e7ff9c556478d99a6018ee03c11496e020c54b9b0dd1ec"
+    },
+    {
+      "path": "client/src/components/agi/DebateView.tsx",
+      "sha256": "cdc54079d5506e82b26aa88288f0c9a4c805580439a1ed49c02b4c512e5d6280"
+    },
+    {
+      "path": "client/src/components/agi/EssencePromptPanel.tsx",
+      "sha256": "41a53bddca5fbc9edc60350ad1b1a05aa3386a50a6cdf945c234ec289a9d1c1a"
+    },
+    {
+      "path": "client/src/components/agi/EssenceProposalsPanel.tsx",
+      "sha256": "85b7735219eb09cbb6fb07d4696531e626a5be68338c93511f888cf074251d0c"
+    },
+    {
+      "path": "client/src/components/agi/ResonanceOrchestraPanel.tsx",
+      "sha256": "8ca91c20bda69de16fff92b176174d1cf744d07f59f63fafe6368dcf47ad30bc"
+    },
+    {
+      "path": "client/src/components/agi/StarCoherencePanel.tsx",
+      "sha256": "7a52b409e05585b5d0265bd892a99d2fccaccd57a09159269d4dc957319c09c1"
+    },
+    {
+      "path": "client/src/components/agi/TaskHistoryPanel.tsx",
+      "sha256": "d5e499f958c1272d2dfffbb2d8f50d1910b7499d91bd83db2a2316ef4cc0f1d6"
+    },
+    {
+      "path": "client/src/components/deepmix/DeepMixGlobePanel.tsx",
+      "sha256": "f2eadd1fe16e8b0ea6c3f4e1b15a4b00d1b77419a712b109ca738ba207e5ffb0"
+    },
+    {
+      "path": "client/src/components/deepmix/DeepMixSweetSpot.tsx",
+      "sha256": "4697312f1c636024ad878d8d4a6026cda6ede767c94e9a4f477dccde028ae318"
+    },
+    {
+      "path": "client/src/components/desktop/EndpointsPanel.tsx",
+      "sha256": "249844f8845a8149122f84d09de2a26c7e095b8ab589ec06df6c8d4e70758f9d"
+    },
+    {
+      "path": "client/src/components/desktop/TaskbarPanel.tsx",
+      "sha256": "197a5ec595ca55ede3a2974b630ac30505d494ee215490eaa93c03889f21f6d3"
+    },
+    {
+      "path": "client/src/components/essence/DresscodePanel.tsx",
+      "sha256": "618da362563a19f05dbb1745ace2a28d187f247075ad1a12f7a73393983d2e20"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixAskConsoleRuntimeLayout.tsx",
+      "sha256": "a050e5bf122d71275e1124c4aa8fc0288d9f9a3507de9cd44aeeb9959447e3ad"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixAskConsoleRuntimeShell.tsx",
+      "sha256": "cf7873595a91c7e1e5884d23ef56cccc4021078d68bf80f8bd78d9ad15d71aaa"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixAskLegacyConsoleView.tsx",
+      "sha256": "bdd24b2a971adfa193465225f865c5f7275a9a498108d59930d4874d847a54bd"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixConsoleConversationWorkspace.css",
+      "sha256": "a4d088a90ed6147e55d3cd688944c3d9620ff330a9a6393fda229b574450b2b6"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixConsoleConversationWorkspace.tsx",
+      "sha256": "547c6b5db65392ac1e85ae74e215914e07bd1e89fc10ff3fe5229a2b1fe12bb4"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/HelixConsoleMessage.tsx",
+      "sha256": "5c5a0513ede146f64d08d1c75f180281e79b77ff2336dfb9859aa64db95a7154"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/DiscordRoomSpeakerLinkPanel.tsx",
+      "sha256": "a85cafc9ee9f60e8a963f4a277022b6e2296b425d0be49d4f7da357dcf6d21f4"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/NativeHostedDiscordSpeakerReview.tsx",
+      "sha256": "558fa9aff74e41413243d9177b2089b5aa8323cf41b0a17ddc937d0c3049b62b"
+    },
+    {
+      "path": "client/src/components/ideology/ConformityLaunchRailPanel.tsx",
+      "sha256": "5bebe03b1fc1a9cc2bcaff00c2172a43d98004946f7296122d1409f32e3c3ba2"
+    },
+    {
+      "path": "client/src/components/noise-gen/LocalMusicStudio.test.tsx",
+      "sha256": "b89938c47d9c5c9b71ff6a7fa2e620a1935f9747c5904aaa69f3debf153a7955"
+    },
+    {
+      "path": "client/src/components/noise-gen/LocalMusicStudio.tsx",
+      "sha256": "d73886af9843d5c727bbdfb44370e2edc3826b883f3e75d187a6afe53cb8c328"
+    },
+    {
+      "path": "client/src/components/panels/ScientificCalculatorPanel.tsx",
+      "sha256": "31725eb44bd0156eeefb125cf703f7457b7f843297d576984550afd2b7d910b1"
+    },
+    {
+      "path": "client/src/components/workstation/AgentAccessPanel.tsx",
+      "sha256": "e5ce234bf2644398fc897554a465df02fc13789842509474be3f1d2d1cb2457a"
+    },
+    {
+      "path": "client/src/components/workstation/HelixWorkstationShell.tsx",
+      "sha256": "ce2112e8df87bed9ae13acda53c08d12b6daf08e1a1a53c4089dc20d8d15370a"
+    },
+    {
+      "path": "client/src/components/workstation/InstalledServicesPanel.tsx",
+      "sha256": "d409c8a1a2c9f2f96bedb18aa2a2a7c5e1c596a8cb9d0be993897d62c068cee0"
+    },
+    {
+      "path": "client/src/components/workstation/WorkstationClipboardHistoryPanel.tsx",
+      "sha256": "b91aa8fdaa2826949ef3da140d8cb9c57754fa2c4e26164619e5f149f79d7566"
+    },
+    {
+      "path": "client/src/components/workstation/WorkstationNotesPanel.tsx",
+      "sha256": "8fc73704ba7da1934a9b4d08da0827d38238068cd36dd9481a759708ff12944b"
+    },
+    {
+      "path": "client/src/components/workstation/WorkstationPanelTabs.tsx",
+      "sha256": "e6f52db850be606aa8459676709ac04edd6f8ff640bf7b4144dc8f77be270100"
+    },
+    {
+      "path": "client/src/components/workstation/WorkstationProcessGraphPanel.tsx",
+      "sha256": "10c095ee2e10f934c80aad3bf4e18a8d1c8dee79df252024ff8690ecf176ac36"
+    },
+    {
+      "path": "client/src/components/workstation/WorkstationStorageMapPanel.tsx",
+      "sha256": "9f4db20967ae4bd97fe2fd3a4d6d9919d2c14025de6c99bcc69bb0503888af18"
+    },
+    {
+      "path": "client/src/components/workstation/__tests__/WorkflowDemoLabPanel.execution-closure.spec.tsx",
+      "sha256": "02272158cf63cc9fc7e9a9d84a470e81e47ce1aaef157ddeb414ac5a240bda5a"
+    },
+    {
+      "path": "client/src/data/hr-presets.ts",
+      "sha256": "024fdbfe19d2bd34ef3786964f8478df1d4233ea787b0e9f57772566cb99d26a"
+    },
+    {
+      "path": "client/src/lib/docs/__tests__/docManifest.spec.ts",
+      "sha256": "21143a4f6aca91a67794a146dc8a07a1d7a0585d904624d5de24e2b89af9e024"
+    },
+    {
+      "path": "client/src/lib/docs/docManifest.ts",
+      "sha256": "8d50559d1268bc0ab04f885b1446ba42f6e1311e1ede9f4627da815ca6b13813"
+    },
+    {
+      "path": "client/src/lib/document-image/documentImageRegions.ts",
+      "sha256": "c158c17468390642e478f49929f651eed338c8410476236bdb85abbf4563ee31"
+    },
+    {
+      "path": "client/src/lib/helix-plan-executor.ts",
+      "sha256": "e421151b1f8a3f18cc7e699af521ebf7aed66c9a6916e724f613efa81b666044"
+    },
+    {
+      "path": "client/src/lib/helix/workflow-demos/research-paper-to-proposal.ts",
+      "sha256": "8c11a559b28417cb31583c641114433100887a00de92b5f62f8b4a4f7bf9874a"
+    },
+    {
+      "path": "client/src/lib/runtime/RuntimeSurfaceProvider.tsx",
+      "sha256": "77f9daa8bf7c54e02364899fc40831993d0fccc2da130a3b9be2c02931e8bedd"
+    },
+    {
+      "path": "client/src/pages/desktop.tsx",
+      "sha256": "589ea2748c9f8cff696b7c5b9dc4f6f05b1f9effd31e09e10e28b5f2c02e10bf"
+    },
+    {
+      "path": "client/src/pages/ferrofluid-analogue-panel.tsx",
+      "sha256": "ad3f45e6197b788c6ab5b5c0ff3c728a5456db2f1f4bc4db5293391697fd9bf6"
+    },
+    {
+      "path": "client/src/pages/ingest.tsx",
+      "sha256": "802af6ec798a8f2146538ff001e5a04fdbf90a752f458c65aa9b45d92da60ca2"
+    },
+    {
+      "path": "client/src/pages/star-hydrostatic-panel.tsx",
+      "sha256": "5baf0e4bfded1bd026403c4fc0c354aaa13a54302e8e9020816a21a195b60f5a"
+    },
+    {
+      "path": "client/src/state/useLocalRestStars.ts",
+      "sha256": "3691940654df75a1e182788330479061969c5f9aebe42c3f9d1b9e2d49aa61e9"
+    },
+    {
+      "path": "client/src/store/useNavPoseStore.ts",
+      "sha256": "78bdf124152fa15e1a00d7ac9a5d0197c04744161fa2c7c27331d5234e479327"
+    },
+    {
+      "path": "client/src/store/useSolarGlobeStore.ts",
+      "sha256": "6ec1f7368fd71ad4158586b7911f160f8717fd32f82f53c263f4d1eca26f8eca"
+    }
+  ]
+}

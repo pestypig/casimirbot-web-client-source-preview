@@ -1,3 +1,6 @@
+import { Nhm2FlightLab } from "./nhm2/Nhm2FlightLab";
+import { Nhm2TileExperiment } from "./nhm2/Nhm2TileExperiment";
+import { Nhm2ObserverReplay } from "./nhm2/Nhm2ObserverReplay";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
@@ -421,7 +424,7 @@ export default function Nhm2SolveStatePanel() {
           <CardTitle className="text-slate-100">Archived shift-lapse diagnostic campaign</CardTitle>
           <CardDescription>
             Pinned June 2026 evidence from the canonical whitepaper, separate from the active spherical-v2 gate.
-            SHA-256 values identify exact local artifacts; this panel does not independently replay the solver.
+            The observer grid can be rerun below. The other seven files are archived references.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -483,6 +486,13 @@ export default function Nhm2SolveStatePanel() {
           ) : null}
         </CardContent>
       </Card>
+
+      <Nhm2ObserverReplay />
+      <Nhm2TileExperiment />
+      <details className="my-3">
+        <summary className="cursor-pointer text-sm">Review a custom hypothetical 6DOF job</summary>
+        <Nhm2FlightLab />
+      </details>
 
       <Card className="mt-4 border-slate-800 bg-slate-900/60">
         <CardHeader>

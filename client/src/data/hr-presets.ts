@@ -1,4 +1,4 @@
-import { Rsun, Msun } from "@/physics/constants";
+import { Rsun, Msun } from "../physics/constants";
 import type { HRCategory } from "@/models/star";
 
 export interface HRPreset {

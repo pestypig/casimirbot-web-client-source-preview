@@ -1,3 +1,4 @@
+import {splitTreemap} from "@shared/storage-treemap";
 import * as React from "react";
 import { Activity, Database, HardDrive, Layers, RefreshCw, Server } from "lucide-react";
 import { useHelixStartSettings } from "@/hooks/useHelixStartSettings";
@@ -18,13 +19,6 @@ import { captureAccountOperationScope } from "@/lib/workstation/accountOperation
 
 const POLL_INTERVAL_MS = 10000;
 
-type Rect = {
-  record: HelixWorkspaceStorageRecord;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-};
 type Translate = InterfaceTextResolver["t"];
 type DisplayMessageMap = Record<string, InterfaceMessageId>;
 
@@ -107,47 +101,6 @@ const statusClass = (status: string): string => {
     default:
       return "border-slate-500/30 bg-slate-800 text-slate-300";
   }
-};
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.max(min, Math.min(max, value));
-
-const splitTreemap = (
-  records: readonly HelixWorkspaceStorageRecord[],
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): Rect[] => {
-  if (records.length === 0) return [];
-  if (records.length === 1) return [{ record: records[0]!, x, y, w, h }];
-  const total = records.reduce((sum, record) => sum + Math.max(1, record.size_bytes ?? 1), 0);
-  let running = 0;
-  let splitIndex = 1;
-  for (let index = 0; index < records.length; index += 1) {
-    running += Math.max(1, records[index]?.size_bytes ?? 1);
-    if (running >= total / 2) {
-      splitIndex = index + 1;
-      break;
-    }
-  }
-  splitIndex = clamp(splitIndex, 1, records.length - 1);
-  const left = records.slice(0, splitIndex);
-  const right = records.slice(splitIndex);
-  const leftTotal = left.reduce((sum, record) => sum + Math.max(1, record.size_bytes ?? 1), 0);
-  const ratio = leftTotal / total;
-  if (w >= h) {
-    const leftW = Math.max(14, Math.round(w * ratio));
-    return [
-      ...splitTreemap(left, x, y, leftW, h),
-      ...splitTreemap(right, x + leftW, y, Math.max(0, w - leftW), h),
-    ];
-  }
-  const topH = Math.max(14, Math.round(h * ratio));
-  return [
-    ...splitTreemap(left, x, y, w, topH),
-    ...splitTreemap(right, x, y + topH, w, Math.max(0, h - topH)),
-  ];
 };
 
 const usableRecords = (records: readonly HelixWorkspaceStorageRecord[]): HelixWorkspaceStorageRecord[] =>

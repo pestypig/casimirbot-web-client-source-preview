@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
 import { useNavPoseStore } from "@/store/useNavPoseStore";
 
-const len = (x: number, y: number, z: number) => Math.hypot(x, y, z);
+import {navigationMetrics} from "@shared/navigation-sample";
+import type {NavigationPose} from "@shared/schema";
 const fmt = (value: number, unit: string) =>
   `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit}`;
 
@@ -19,17 +20,15 @@ export const NavPoseHUD: React.FC<Props> = ({ attach = "top-left" }) => {
     start();
     return () => stop();
   }, [start, stop]);
-  const [x, y, z] = pose.position_m;
-  const [vx, vy, vz] = pose.velocity_mps;
-  const speed = len(vx, vy, vz);
-  const altitude = Math.abs(z);
-  const AU = 149_597_870_000;
-  const rSun = len(x, y, z);
+  return <NavPoseReadout pose={pose} source={source} attach={attach}/>;
+};
 
+export function NavPoseReadout({pose,source,attach}:Props & {pose:NavigationPose;source:"sim"|"derived"|"server"}) {
+  const {speedMps:speed,altitudeM:altitude,distanceAU}=navigationMetrics(pose);
   return (
     <div
       style={{
-        position: "absolute",
+        position: attach ? "absolute" : "static",
         [attach === "top-left" ? "left" : "right"]: 12,
         top: 12,
         padding: "10px 12px",
@@ -56,7 +55,7 @@ export const NavPoseHUD: React.FC<Props> = ({ attach = "top-left" }) => {
         <strong>Heading:</strong> {pose.heading_deg.toFixed(1)} deg
       </div>
       <div>
-        <strong>Distance to Sun:</strong> {(rSun / AU).toFixed(3)} AU
+        <strong>Distance to Sun:</strong> {distanceAU.toFixed(3)} AU
       </div>
       <div>
         <strong>Frame:</strong> {pose.frame}

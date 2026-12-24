@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { HELIX_SPIKE_JOB_CHAT_OPEN_EVENT } from "./ConsoleConversationEvents";
+import { SubscriberObjectives, type AgentChatDirectory } from "./SubscriberObjectives";
+import { SubscriberAgentConsole, type AgentDrafts, type SubscriberAgentPill, type SubscriberPlanNotice } from "./SubscriberAgentConsole";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Cloud, Volume2 } from "lucide-react";
 import { HELIX_REASONING_BINDING_UPDATED_EVENT, inspectCurrentReasoningBinding,
   type BrowserReasoningBinding } from "@/lib/agent-access/reasoningTaskBinding";
@@ -113,6 +116,9 @@ function codexMirrorErrorMessage(code: string): string {
 export type HelixConsoleChannel = "private_ask" | "bound_task" | "private_api" | "managed_text" | "adapter_ai" | "local_room" | "hosted_room" | "local_room_agent" | "hosted_room_agent";
 export type SavedCodexChatChoice = Readonly<{ id: string; title: string }>;
 export type HelixConsoleConversationWorkspaceProps = {
+  subscriberAgentAvailable?: boolean;
+  subscriberPill?: SubscriberAgentPill;
+  agentChatDirectory?: AgentChatDirectory;
   children: ReactNode;
   layoutVariant?: "hero" | "dock";
   selectedChannel: HelixConsoleChannel;
@@ -146,7 +152,7 @@ export function HelixConsoleConversationWorkspace(props: HelixConsoleConversatio
 }
 
 /** A text channel changes the actual center history; the same selection drives the pill above it. */
-function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "hero", selectedChannel, onSelectChannel,
+function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "hero", selectedChannel, onSelectChannel, subscriberPill, subscriberAgentAvailable, agentChatDirectory,
   privateApiAvailable, experimentalAskHelix = true, privateApiBindingConversationId, boundTaskConversationId,
   savedCodexChats = [], onSelectCodexChat, boundTaskMessages = [], boundTaskStatus,
   localRoom, hostedRoom, localRoomView = "chat",
@@ -168,7 +174,9 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
   }, [isCurrentAccount]);
   type Desktop = NonNullable<Window["casimirDesktop"]>;
   const scopedStreamGrants = useCallback((request: Parameters<NonNullable<Desktop["codexStreamGrants"]>>[0]) =>
-    withCurrentAccount(() => window.casimirDesktop?.codexStreamGrants?.(request)), [withCurrentAccount]);
+    withCurrentAccount(() => window.casimirDesktop?.codexStreamGrants?.({
+      ...(request as Record<string, unknown>), purpose: "discord",
+    })), [withCurrentAccount]);
   const scopedPersonalStream = useCallback((request: Parameters<NonNullable<Desktop["personalDiscordStream"]>>[0]) =>
     withCurrentAccount(() => window.casimirDesktop?.personalDiscordStream?.(request)), [withCurrentAccount]);
   const scopedMessageCloudStatus = useCallback(() =>
@@ -185,8 +193,20 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
   const localRoomAgentAvailable = Boolean(developerRoomAgent && localRoomAvailable && localRoom?.room.capacity_profile === "three_human_text");
   const hostedRoomAgentAvailable = Boolean(developerRoomAgent && hostedRoomAvailable &&
     hostedRoom?.room.self_participant_id);
+  const [planNotice,setPlanNotice] = useState<SubscriberPlanNotice>();
+  const [otherObjectives,setOtherObjectives] = useState(0);
+  const agentDrafts = useRef<AgentDrafts>(new Map());
+  const subscriberChat = subscriberAgentAvailable ?? (Boolean(window.casimirDesktop?.subscriberAgentChat) && readCachedAccountCapabilityPolicy()?.account_type === "user");
+  useEffect(() => {
+    if (!subscriberChat || !window.casimirDesktop?.privateSpikePlan) return;
+    const openJob = () => {
+      if (isCurrentAccount()) onSelectChannel("managed_text");
+    };
+    window.addEventListener(HELIX_SPIKE_JOB_CHAT_OPEN_EVENT, openJob);
+    return () => window.removeEventListener(HELIX_SPIKE_JOB_CHAT_OPEN_EVENT, openJob);
+  }, [isCurrentAccount, onSelectChannel, subscriberChat]);
   const managedTextAvailable = typeof window !== "undefined" &&
-    Boolean(window.casimirDesktop?.managedAiTextTurn);
+    (subscriberChat || Boolean(window.casimirDesktop?.managedAiTextTurn));
   const hostedOwner = Boolean(hostedRoom?.room.participants?.some(person =>
     person.participant_id === hostedRoom.room.self_participant_id && person.role === "owner"));
   const presentLocalMembers = localRoomAvailable && localRoom
@@ -725,6 +745,57 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
     streamBusy, streamReadGrants]);
   const mirrorAvailable = typeof window !== "undefined" && Boolean(window.casimirDesktop?.showCodexMirror);
   const nativeCodexMirror = mirrorAvailable && displayMode === "conversation";
+  const agentChat = subscriberChat && selected==="managed_text";
+  const [paused,setPaused]=useState(false);
+  const jumpLatest=useRef<()=>void>();
+  const conversationScroll = useRef<HTMLDivElement>(null);
+  const conversationContent = useRef<HTMLDivElement>(null);
+  const tailView = selected === "local_room" ? localRoomView : selected === "hosted_room" ? hostedRoomView : "chat";
+  const tailConversation = selected === "bound_task" ? boundTaskConversationId
+    : selected === "managed_text" || selected === "private_api" ? privateApiBindingConversationId
+    : selected === "local_room" || selected === "local_room_agent" ? localRoom?.room.room_id
+    : selected === "hosted_room" || selected === "hosted_room_agent" ? hostedRoom?.room.room_id
+    : undefined;
+  const followConversationTail = selected !== "private_ask" && selected !== "adapter_ai" &&
+    !(selected === "bound_task" && nativeCodexMirror) && tailView === "chat";
+  useLayoutEffect(() => {
+    const scroller = conversationScroll.current;
+    const content = conversationContent.current;
+    if (!followConversationTail || !scroller || !content) return;
+    setPaused(false);
+    let following = true;
+    let lastTop=scroller.scrollTop;
+    const updateFollowing = () => {
+      const nearBottom=scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 64;
+      // Growing content can produce a scroll event before ResizeObserver fires.
+      if(!agentChat || nearBottom || scroller.scrollTop<lastTop) following=nearBottom;
+      lastTop=scroller.scrollTop;
+      if(agentChat)setPaused(!following);
+    };
+    const follow = () => {
+      if (!following)return;
+      scroller.scrollTop = scroller.scrollHeight;
+      lastTop=scroller.scrollTop;
+    };
+    scroller.addEventListener("scroll", updateFollowing, { passive: true });
+    follow();
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(follow) : undefined;
+    resize?.observe(content);
+    resize?.observe(scroller);
+    const changes=agentChat && typeof MutationObserver==="function" ? new MutationObserver(follow) : undefined;
+    changes?.observe(content,{childList:true,characterData:true,subtree:true});
+    const resume=()=>{following=true;setPaused(false);follow()};
+    const sent=(event:Event)=>{if((event as CustomEvent).detail===tailConversation)resume()};
+    jumpLatest.current=resume;
+    if(agentChat)window.addEventListener("helix:agent-follow-latest",sent);
+    return () => {
+      changes?.disconnect();
+      jumpLatest.current=undefined;
+      window.removeEventListener("helix:agent-follow-latest",sent);
+      resize?.disconnect();
+      scroller.removeEventListener("scroll", updateFollowing);
+    };
+  }, [agentChat, followConversationTail, selected, tailConversation]);
   const nativeMessageCloud = typeof window !== "undefined" &&
     Boolean((window.casimirDesktop?.showCodexMirror || window.casimirDesktop?.showMessageCloud) &&
       window.casimirDesktop?.stopMessageCloud);
@@ -961,7 +1032,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
                 </div>
   );
   return <section aria-label="Helix Console conversations" data-layout-variant={layoutVariant}
-    className="helix-console-conversations mt-3 min-h-0">
+    data-agent-chat={agentChat || undefined} className="helix-console-conversations mt-3 min-h-0">
     {privateApiAvailable && selected !== "private_api" ? <div hidden aria-hidden="true">
       <ManagedConversationConsoleHistory helixConversationId={privateApiBindingConversationId}
         messageCloudOpen={messageCloudOpen && cloudChannel === "private_api"} overlayMode={apiOverlayMode}
@@ -980,9 +1051,9 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
         <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.on-select-channel-bound-task" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" aria-current={selected === "bound_task" ? "page" : undefined}
           onClick={() => onSelectChannel("bound_task")}
           className={`shrink-0 rounded-lg px-3 py-2 text-left ${selected === "bound_task" ? "border border-cyan-300/40 bg-cyan-400/10 text-cyan-50" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
-          <span className="block font-semibold"># Message Codex</span>
+          <span className="block font-semibold">{subscriberChat ? "# Paired Codex" : "# Message Codex"}</span>
         </button>
-        {savedCodexChats.length > 1 && onSelectCodexChat ? <label className="shrink-0 px-2 py-1 text-[11px] text-slate-300">
+        {!agentChat && savedCodexChats.length > 1 && onSelectCodexChat ? <label className="shrink-0 px-2 py-1 text-[11px] text-slate-300">
           Saved Codex chats
           <select data-helix-control-id="helix.ask.helix-console-conversation-workspace.saved-codex-chats" data-helix-interaction-kind="configure" data-helix-authority-state="client_local" aria-label="Saved Codex chats" className="ml-2 max-w-64 rounded border border-white/20 bg-slate-950 p-1 text-slate-100"
             value={boundTaskConversationId ?? ""} onChange={event => onSelectCodexChat(event.target.value)}>
@@ -996,7 +1067,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
           className={`shrink-0 rounded-lg px-3 py-2 text-left ${selected === "private_ask" ? "border border-cyan-300/40 bg-cyan-400/10 text-cyan-50" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
           <span className="block font-semibold"># Ask Helix</span>
         </button> : null}
-        {privateApiAvailable ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.on-select-channel-private-api" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" aria-current={selected === "private_api" ? "page" : undefined}
+        {privateApiAvailable && !subscriberChat ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.on-select-channel-private-api" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" aria-current={selected === "private_api" ? "page" : undefined}
           onClick={() => onSelectChannel("private_api")}
           className={`shrink-0 rounded-lg px-3 py-2 text-left ${selected === "private_api" ? "border border-cyan-300/40 bg-cyan-400/10 text-cyan-50" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
           <span className="block font-semibold"># Cloud Agent DM</span>
@@ -1005,9 +1076,13 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
           aria-current={selected === "managed_text" ? "page" : undefined}
           onClick={() => onSelectChannel("managed_text")}
           className={`shrink-0 rounded-lg px-3 py-2 text-left ${selected === "managed_text" ? "border border-emerald-300/40 bg-emerald-400/10 text-emerald-50" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
-          <span className="block font-semibold"># Managed AI text</span>
+          <span className="block font-semibold">{subscriberChat ? "# CasimirBot Agent" : "# Managed AI text"}</span>
+          {subscriberChat && selected !== "managed_text" && planNotice && planNotice.conversation === privateApiBindingConversationId &&
+            <span role="status" className="block text-xs font-medium text-amber-200">{planNotice.label}</span>}
+          {subscriberChat && selected !== "managed_text" && otherObjectives>0 &&
+            <span role="status" className="block text-xs text-amber-200">Other chats to check · {otherObjectives}</span>}
         </button> : null}
-        {privateApiAvailable ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.on-select-channel-adapter-ai" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" aria-current={selected === "adapter_ai" ? "page" : undefined}
+        {privateApiAvailable && !subscriberChat ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.on-select-channel-adapter-ai" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" aria-current={selected === "adapter_ai" ? "page" : undefined}
           onClick={() => onSelectChannel("adapter_ai")}
           className={`shrink-0 rounded-lg px-3 py-2 text-left ${selected === "adapter_ai" ? "border border-cyan-300/40 bg-cyan-400/10 text-cyan-50" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
           <span className="block font-semibold"># Adapter AI</span>
@@ -1043,7 +1118,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
         <header className="helix-console-conversations__header border-b border-white/10 pb-2">
           <div className="flex items-start justify-between gap-2">
           {selected !== "bound_task" && selected !== "private_api" ? <h2 className="text-sm font-semibold text-cyan-50">{selected === "adapter_ai" ? "Adapter AI · recorded activity"
-            : selected === "managed_text" ? "Managed AI text"
+            : selected === "managed_text" ? (subscriberChat ? "CasimirBot Agent" : "Managed AI text")
             : selected === "local_room_agent" || selected === "hosted_room_agent"
             ? `Room Agent · ${selected === "local_room_agent" ? localRoom?.room.title ?? "Room unavailable" : hostedRoom?.room.title ?? "Room unavailable"}`
             : selected === "local_room" && localRoomAvailable && localRoomView === "mission"
@@ -1063,7 +1138,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
               </span> : null}
             </div>}
           <div className="flex min-w-0 flex-wrap justify-end gap-2">
-          {(privateApiAvailable || relayRoomId) && nativeMessageCloud ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.set-api-overlay-mode-all-void-toggle-message-cloud-private-api" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button"
+          {(!agentChat || (messageCloudOpen && cloudChannel==="private_api")) && (privateApiAvailable || relayRoomId) && nativeMessageCloud ? <button data-helix-control-id="helix.ask.helix-console-conversation-workspace.set-api-overlay-mode-all-void-toggle-message-cloud-private-api" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button"
             aria-pressed={messageCloudOpen && cloudChannel === "private_api"}
             aria-label={messageCloudOpen && cloudChannel === "private_api" ? "Hide floating activity" : "Float activity"}
             title={privateApiAvailable ? "Show Cloud Agent DM, owner-visible Codex chats, and verified Adapter AI runs"
@@ -1131,7 +1206,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
             : selected === "adapter_ai"
             ? "Read-only Responses-worker checkpoints by adapter run. A selected choice does not mean Minecraft moved; execution requires a separate native receipt."
             : selected === "managed_text"
-            ? "Bounded CasimirBot-funded questions. This is separate from your own-key Cloud Agent DM and personal MCP connection."
+            ? subscriberChat ? null : "Bounded CasimirBot-funded questions. This is separate from your own-key Cloud Agent DM and personal MCP connection."
             : selected === "private_api"
             ? "Talk with your cloud agent here. When it needs your paired Codex task, it can request a bounded MCP handoff; pickup and results appear in this conversation."
             : selected === "bound_task"
@@ -1181,12 +1256,23 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
               className={`rounded-md px-2 py-1 ${hostedRoomView === "mission" ? "bg-emerald-400/15 text-emerald-50" : "text-slate-400 hover:text-white"}`}>Mission</button>
           </nav> : null}
         </header>
-        <div className={`helix-console-conversations__body ${selected === "private_ask"
+        {agentChat && paused && <button type="button" onClick={()=>jumpLatest.current?.()}
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs text-white shadow-md">↓ Jump to latest</button>}
+        <div ref={conversationScroll} className={`helix-console-conversations__body ${selected === "private_ask"
           ? "helix-console-conversations__body--ask" : "helix-console-conversations__body--scroll"}`}
           {...(selected !== "private_ask" ? { tabIndex: 0, role: "region",
-            "aria-label": `${selected === "adapter_ai" ? "Adapter AI" : selected === "managed_text" ? "Managed AI text" : selected === "private_api" ? "Cloud Agent DM" : selected === "bound_task" ? "Message Codex" : selected === "local_room_agent" || selected === "hosted_room_agent" ? "Room Agent" : "Party Chat"} conversation content` } : {})}>
+            "aria-label": `${selected === "adapter_ai" ? "Adapter AI" : selected === "managed_text" ? (subscriberChat ? "CasimirBot Agent" : "Managed AI text") : selected === "private_api" ? "Cloud Agent DM" : selected === "bound_task" ? "Message Codex" : selected === "local_room_agent" || selected === "hosted_room_agent" ? "Room Agent" : "Party Chat"} conversation content` } : {})}>
+        <div ref={conversationContent} className={selected === "private_ask" ? "contents" : undefined}>
         {managedTextAvailable ? <div hidden={selected !== "managed_text"}>
-          <ManagedAiTextConsole active={selected === "managed_text"} />
+          {subscriberChat && agentChatDirectory && privateApiBindingConversationId &&
+            <SubscriberObjectives directory={agentChatDirectory} conversation={privateApiBindingConversationId}
+              onAttention={setOtherObjectives} />}
+          {subscriberChat ? privateApiBindingConversationId
+            ? <SubscriberAgentConsole key={privateApiBindingConversationId} conversation={privateApiBindingConversationId}
+              room={localRoomAvailable ? localRoom?.room : undefined}
+              active={selected === "managed_text"} pill={subscriberPill} onPlanNotice={setPlanNotice} drafts={agentDrafts.current} />
+            : <p role="status">Open a saved Helix chat to start a subscriber conversation.</p>
+            : <ManagedAiTextConsole active={selected === "managed_text"} />}
         </div> : null}
         {(selected === "bound_task" || messageCloudOpen && cloudChannel === "bound_task" && !nativeCodexMirror) ?
           <div hidden={selected !== "bound_task"}>
@@ -1257,6 +1343,7 @@ function HelixConsoleConversationWorkspaceSession({ children, layoutVariant = "h
               streamReadGrants={streamReadGrants}
               onActivityFrame={onActivityFrame} />
           : selected === "bound_task" ? null : children}
+        </div>
         </div>
       </div>
     </div>

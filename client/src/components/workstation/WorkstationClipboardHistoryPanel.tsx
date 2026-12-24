@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React from "react";
 import { ClipboardList, Trash2 } from "lucide-react";
 import { useWorkstationClipboardStore } from "@/store/useWorkstationClipboardStore";
@@ -9,7 +10,10 @@ function formatWhen(value: string): string {
 }
 
 export default function WorkstationClipboardHistoryPanel() {
-  const receipts = useWorkstationClipboardStore((state) => state.receipts);
+  const all = useWorkstationClipboardStore((state) => state.receipts);
+  const search = usePanelDraft("prepare_clipboard")?.search.toLowerCase();
+  const receipts = search ? all.filter(row=>
+    [row.preview,row.source,row.direction].some(value=>value.toLowerCase().includes(search))) : all;
   const clearReceipts = useWorkstationClipboardStore((state) => state.clearReceipts);
 
   return (
@@ -21,16 +25,18 @@ export default function WorkstationClipboardHistoryPanel() {
         </div>
         <button data-helix-interaction-kind="act" data-helix-authority-state="client_local" data-helix-control-id="workstation.panel.workstation-clipboard-history.workstation-clipboard-history-panel.clear"
           type="button"
+          disabled={!!search}
+          title={search?"Remove the filter to clear all receipts":undefined}
           onClick={clearReceipts}
           className="inline-flex items-center gap-1 rounded border border-rose-400/40 bg-rose-500/10 px-2 py-1 text-xs text-rose-200 hover:bg-rose-500/20"
         >
           <Trash2 className="h-3.5 w-3.5" />
-          Clear
+          {search?"Clear all (filtered)":"Clear"}
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {receipts.length === 0 ? (
-          <p className="p-3 text-xs text-slate-400">No clipboard receipts yet.</p>
+          <p className="p-3 text-xs text-slate-400">{search?"No matching receipts.":"No clipboard receipts yet."}</p>
         ) : (
           <div className="space-y-2 p-3">
             {receipts.map((receipt) => (

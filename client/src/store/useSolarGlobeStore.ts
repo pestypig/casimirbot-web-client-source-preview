@@ -50,7 +50,7 @@ const smoothRadius = (current: number, target: number, dt: number) => {
   return current + (target - current) * clamp(lambda, 0, 1);
 };
 
-export const useSolarGlobeStore = createWithEqualityFn<SolarGlobeStore>((set, get) => ({
+export const createSolarGlobeStore = () => createWithEqualityFn<SolarGlobeStore>((set, get) => ({
   state: { ...SOLAR_GLOBE_DEFAULT_STATE },
   cmd: { ...SOLAR_GLOBE_DEFAULT_CMD },
   holdMix: false,
@@ -151,3 +151,17 @@ export const useSolarGlobeStore = createWithEqualityFn<SolarGlobeStore>((set, ge
     });
   },
 }));
+
+export const useSolarGlobeStore=createSolarGlobeStore();
+
+export function simulateSolarGlobe(input:{mix:number;hold:boolean;auto:boolean;burstKg:number;seconds:number}) {
+  const store=createSolarGlobeStore();
+  const controls=store.getState();
+  controls.setMix(input.mix);
+  controls.setAuto(input.auto);
+  controls.setHoldMix(input.hold);
+  controls.injectBurst(input.burstKg);
+  for(let step=0;step<input.seconds*60;step++) controls.tick(1/60);
+  const {state,cmd,holdMix}=store.getState();
+  return {kind:"illustration" as const,steps:input.seconds*60,state,cmd,holdMix};
+}

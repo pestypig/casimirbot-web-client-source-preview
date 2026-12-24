@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { EssenceProposal, ProposalPromptPreset, ProposalStatus } from "@shared/proposals";
@@ -35,7 +36,8 @@ const formatScore = (score?: number) => {
 };
 
 export function EssenceProposalsPanel() {
-  const [statusFilter, setStatusFilter] = useState<ProposalStatus | "all">("new");
+  const draft=usePanelDraft("prepare_proposals");
+  const [statusFilter, setStatusFilter] = useState<ProposalStatus | "all">(draft?.status ?? "new");
   const [proposals, setProposals] = useState<EssenceProposal[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

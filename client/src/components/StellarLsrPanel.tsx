@@ -1,8 +1,10 @@
+import {StarVelocity} from "./StarVelocity";
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Button } from "@/components/ui/button";
-import { useLocalRestStars } from "@/state/useLocalRestStars";
+import { createLocalRestStars, useLocalRestStars as useDesktopStars } from "@/state/useLocalRestStars";
 import { AU_IN_METERS } from "@/lib/units";
 
 const AU_TO_UNITS = 1 / 5_000; // compress AU scale into a manageable scene span
@@ -21,6 +23,8 @@ function buildPointCloud(pos?: Float32Array | null, col?: Float32Array | null) {
 }
 
 export default function StellarLsrPanel() {
+  const draft=usePanelDraft("prepare_stars");
+  const [useLocalRestStars]=useState(()=>draft ? createLocalRestStars() : useDesktopStars);
   const containerRef = useRef<HTMLDivElement>(null);
   const load = useLocalRestStars((s) => s.load);
   const stream = useLocalRestStars((s) => s.stream);
@@ -34,9 +38,9 @@ export default function StellarLsrPanel() {
   const error = useLocalRestStars((s) => s.error);
   const params = useLocalRestStars((s) => s.params);
 
-  const [radiusPc, setRadiusPc] = useState(params.radius_pc ?? 50);
-  const [category, setCategory] = useState<string | undefined>(params.category);
-  const [withOort, setWithOort] = useState<boolean>(params.with_oort ?? false);
+  const [radiusPc, setRadiusPc] = useState(draft?.radiusPc ?? params.radius_pc ?? 50);
+  const [category, setCategory] = useState<string | undefined>(draft ? draft.category : params.category);
+  const [withOort, setWithOort] = useState<boolean>(draft?.withOort ?? params.with_oort ?? false);
 
   const pointCloud = useMemo(() => buildPointCloud(pos, col), [pos, col]);
 
@@ -196,14 +200,7 @@ export default function StellarLsrPanel() {
         <span className="mr-4">Bounds (AU): {boundsText}</span>
         {snapshot?.meta ? (
           <>
-            <span className="mr-4">
-              ⟨U,V,W⟩ km/s:{" "}
-              {`${snapshot.meta.velocityAvg_kms[0].toFixed(1)}, ${snapshot.meta.velocityAvg_kms[1].toFixed(1)}, ${snapshot.meta.velocityAvg_kms[2].toFixed(1)}`}
-            </span>
-            <span className="mr-4">
-              Disp:{" "}
-              {`${snapshot.meta.velocityDisp_kms[0].toFixed(1)}, ${snapshot.meta.velocityDisp_kms[1].toFixed(1)}, ${snapshot.meta.velocityDisp_kms[2].toFixed(1)}`}
-            </span>
+            <StarVelocity meta={snapshot.meta}/>
             <span className="mr-4">
               Density: {snapshot.meta.density_per_pc3.toExponential(2)} pc^-3
             </span>

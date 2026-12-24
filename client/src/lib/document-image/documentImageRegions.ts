@@ -40,23 +40,7 @@ export type BuildDocumentImageRegionReceiptInput = {
 
 const NON_WORD = /[^a-zA-Z0-9:_-]+/g;
 
-export function clampDocumentImageBbox(
-  bbox: DocumentImageBboxPxV1,
-  naturalSize: DocumentImageNaturalSize,
-): DocumentImageBboxPxV1 {
-  const imageWidth = Math.max(1, Math.floor(naturalSize.width));
-  const imageHeight = Math.max(1, Math.floor(naturalSize.height));
-  const x = clampNumber(Math.floor(bbox.x), 0, imageWidth - 1);
-  const y = clampNumber(Math.floor(bbox.y), 0, imageHeight - 1);
-  const maxWidth = Math.max(1, imageWidth - x);
-  const maxHeight = Math.max(1, imageHeight - y);
-  return {
-    x,
-    y,
-    width: clampNumber(Math.floor(bbox.width), 1, maxWidth),
-    height: clampNumber(Math.floor(bbox.height), 1, maxHeight),
-  };
-}
+export {clampDocumentImageBbox} from "@shared/image-region-bounds";
 
 export function makeDocumentImageStableId(parts: Array<string | number | null | undefined>): string {
   return parts

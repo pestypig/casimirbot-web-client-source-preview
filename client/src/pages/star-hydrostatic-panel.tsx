@@ -1,5 +1,6 @@
 ﻿
 import React from "react";
+import {selectStarPreset,meanMolecularWeight,clamp01} from "@/lib/panel-stellar";
 import {SolarEvidenceStatus} from '@/components/SolarEvidenceStatus';
 import {formatSolarScientific} from '@/lib/solar-evidence-format';
 import {
@@ -85,8 +86,8 @@ const COHERENCE_DEFAULTS = {
   fastStopConfidence: 0.6,
 };
 
-function StarHydrostaticPanel() {
-  const [inputs, setInputs] = React.useState<StarInputs>(defaultInputs);
+function StarHydrostaticPanel({initialCategory}:{initialCategory?:HRCategory} = {}) {
+  const [inputs, setInputs] = React.useState<StarInputs>(()=>initialCategory?selectStarPreset(defaultInputs,initialCategory):defaultInputs);
   const [lockRadius, setLockRadius] = React.useState(true);
   const [overlays, setOverlays] = React.useState<ResearchOverlays>(overlayDefaults);
 
@@ -174,18 +175,7 @@ function StarHydrostaticPanel() {
   const overlayActive = Object.values(overlays).some(Boolean);
 
   const handleCategory = (category: HRCategory) => {
-    const preset = HR_PRESETS[category];
-    setInputs((prev) => ({
-      ...prev,
-      category,
-      M: preset?.M ?? prev.M,
-      R: preset?.R ?? prev.R,
-      X: preset?.X ?? prev.X,
-      Z: preset?.Z ?? prev.Z,
-      rotation: preset?.rotation ?? prev.rotation,
-      polytropeN: preset?.n ?? prev.polytropeN,
-      solver: preset?.solver ?? prev.solver,
-    }));
+    setInputs(prev=>selectStarPreset(prev,category));
   };
 
   const handleMass = (massSol: number) => {
@@ -925,17 +915,6 @@ const GuardrailRow = ({ label, value }: { label: string; value: number }) => (
   </div>
 );
 
-function meanMolecularWeight(X: number, Z: number) {
-  const clampedX = clamp01(X);
-  const clampedZ = clamp01(Z);
-  const Y = Math.max(0, 1 - clampedX - clampedZ);
-  return 1 / (2 * clampedX + (3 / 4) * Y + 0.5 * clampedZ + 1e-9);
-}
-
-function clamp01(value: number) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(1, Math.max(0, value));
-}
 function formatNumber(value: number, digits = 2) {
   if (!Number.isFinite(value)) return "n/a";
   return Number(value).toFixed(digits);

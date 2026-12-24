@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { useSolarGlobeStore } from "@/store/useSolarGlobeStore";
+import { createSolarGlobeStore,useSolarGlobeStore as useDesktopGlobe,type simulateSolarGlobe } from "@/store/useSolarGlobeStore";
 import { cn } from "@/lib/utils";
 import { SolarEvidenceStatus } from './SolarEvidenceStatus';
 
@@ -51,7 +51,13 @@ const BADGE_META = [
   { key: "luminosity", label: "L / L☉" },
 ] as const;
 
-export const SolarGlobePanel: React.FC = () => {
+export const SolarGlobePanel: React.FC<{initial?:ReturnType<typeof simulateSolarGlobe>;burst?:number}> = ({initial,burst}) => {
+  const [useSolarGlobeStore]=useState(()=>{
+    if(!initial) return useDesktopGlobe;
+    const store=createSolarGlobeStore();
+    store.setState({state:initial.state,cmd:initial.cmd,holdMix:initial.holdMix});
+    return store;
+  });
   const { state, cmd, holdMix, tick, setMix, injectBurst, setHoldMix, setAuto } = useSolarGlobeStore(
     (s) => ({
       state: s.state,
@@ -66,7 +72,7 @@ export const SolarGlobePanel: React.FC = () => {
     shallow,
   );
 
-  const [burstKg, setBurstKg] = useState(800);
+  const [burstKg, setBurstKg] = useState(burst || 800);
 
   useRafTick(tick);
 

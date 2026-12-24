@@ -21,26 +21,7 @@ const describeAge = (timestamp: string | null | undefined) => {
   return `${Math.round(delta / 60_000)}m ago`;
 };
 
-const groupActivations = (bundle: ResonanceBundle | null, limit = 5) => {
-  if (!bundle || !bundle.candidates || bundle.candidates.length === 0) {
-    return null;
-  }
-  const grouped: Record<ResonancePatchMode, ResonancePatchNode[]> = {
-    local: [],
-    module: [],
-    ideology: [],
-  };
-  for (const candidate of bundle.candidates) {
-    grouped[candidate.mode] = grouped[candidate.mode].concat(candidate.nodes);
-  }
-  (Object.keys(grouped) as ResonancePatchMode[]).forEach((mode) => {
-    grouped[mode] = grouped[mode]
-      .slice()
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-      .slice(0, limit);
-  });
-  return grouped;
-};
+import {groupActivations} from "@shared/panel-records";
 
 const collectTelemetryNodes = (bundle: ResonanceBundle | null, limit = 8) => {
   if (!bundle) return [];
@@ -220,7 +201,7 @@ type ActivationColumnProps = {
   nodes: ResonancePatchNode[];
 };
 
-function ActivationColumn({ title, nodes }: ActivationColumnProps) {
+export function ActivationColumn({ title, nodes }: ActivationColumnProps) {
   return (
     <div className="rounded border border-white/10 bg-black/20 p-2">
       <div className="text-[11px] uppercase tracking-wide opacity-70">{title}</div>

@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CurvatureBoundaryCondition2D } from "@shared/essence-physics";
@@ -59,11 +60,12 @@ const MetricCard = ({
 
 export default function TokamakSimulationPanel() {
   const queryClient = useQueryClient();
-  const [action, setAction] = useState<TTokamakSimCommandAction>("start");
+  const draft=usePanelDraft("prepare_tokamak");
+  const [action, setAction] = useState<TTokamakSimCommandAction>(draft ? "apply_config" : "start");
   const [datasetPath, setDatasetPath] = useState("");
-  const [driveHz, setDriveHz] = useState("");
-  const [maxLink, setMaxLink] = useState("");
-  const [boundary, setBoundary] = useState("dirichlet0");
+  const [driveHz, setDriveHz] = useState(draft ? String(draft.driveHz) : "");
+  const [maxLink, setMaxLink] = useState(draft ? String(draft.maxLinkMetres) : "");
+  const [boundary, setBoundary] = useState<string>(draft?.boundary ?? "dirichlet0");
   const [scoreKey, setScoreKey] = useState("k_combo_v1");
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({

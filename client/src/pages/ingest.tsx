@@ -8,11 +8,11 @@ type Preview = {
   sha: string;
 };
 
-const SAMPLE_WORDS = 200;
+import { textSample } from "@shared/panel-compute";
 
-export default function IngestPage() {
+export default function IngestPage({initialTitle="",onLocalResult}:{initialTitle?:string;onLocalResult?:(ready:boolean)=>void} = {}) {
   const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const [url, setUrl] = useState("");
   const [licenseApproved, setLicenseApproved] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -20,6 +20,7 @@ export default function IngestPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   async function handleFileSelection(next: File) {
+    onLocalResult?.(false);
     setFile(next);
     setMessage(null);
     setPreview(null);
@@ -33,7 +34,7 @@ export default function IngestPage() {
         text = await next.text();
       }
       const sha = await sha256Hex(text);
-      const sample = text.trim().split(/\s+/).slice(0, SAMPLE_WORDS).join(" ");
+      const sample = textSample(text);
       setPreview({ sha, sample });
       if (!title) {
         const base = next.name.replace(/\.[^.]+$/, "");
@@ -74,6 +75,7 @@ export default function IngestPage() {
       await putDoc(meta);
       await ingestDoc({ file, docId });
       setMessage("Ingest complete.");
+      onLocalResult?.(true);
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Ingestion failed";
       setMessage(msg);

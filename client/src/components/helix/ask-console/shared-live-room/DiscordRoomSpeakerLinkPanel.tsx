@@ -117,7 +117,7 @@ function DiscordRoomSpeakerLinkPanelSession({ roomId, isOwner, run }: DiscordRoo
         </p>
       </div>
       <button data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={() => void refresh()}
-        data-helix-interaction-kind="read"
+        data-helix-interaction-kind="observe"
         data-helix-control-id="helix.ask.shared_live_room.discord-speaker-links.check"
         className="rounded border border-cyan-300/30 px-2 py-1 text-cyan-100 disabled:opacity-40">
         Check voice link

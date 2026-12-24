@@ -1,134 +1,19 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { SimResult, Flow } from "@shared/tsn-sim";
+import type { SimResult } from "@shared/tsn-sim";
 import { usePanelTelemetryPublisher } from "@/lib/desktop/panelTelemetryBus";
 
-const DEFAULT_CTRL_FLOW: Flow = {
-  name: "ctrl-loop",
-  priority: 0,
-  sizeBytes: 256,
-  intervalCycles: 1,
-  jitterNs: 20_000,
-  hops: 3,
-  linkSpeedMbps: 1000,
-  deadlineNs: 300_000,
-  preemptible: true,
-  cutThrough: true,
-};
-
-const DEFAULT_TLM_FLOW: Flow = {
-  name: "telemetry",
-  priority: 2,
-  sizeBytes: 1500,
-  intervalCycles: 2,
-  jitterNs: 50_000,
-  hops: 3,
-  linkSpeedMbps: 1000,
-  deadlineNs: 800_000,
-  preemptible: false,
-  cutThrough: false,
-};
-
-type RunPayload = {
-  cycles: number;
-  cycleNs: number;
-  controlWindowNs: number;
-  guardBandNs: number;
-  hopLatencyNs: number;
-  dropProbability: number;
-  lateInjectionNs: number;
-  lateEveryNCycles: number;
-  ber: number;
-  crcDetects: number;
-  driftPpm: number;
-  servoGain: number;
-  gmStepNs: number;
-  gmStepAtCycle: number;
-  framesLimit: number;
-  preemptibleCtrl: boolean;
-  cutThroughCtrl: boolean;
-};
-
-const DEFAULT_PAYLOAD: RunPayload = {
-  cycles: 20,
-  cycleNs: 1_000_000,
-  controlWindowNs: 200_000,
-  guardBandNs: 20_000,
-  hopLatencyNs: 500,
-  dropProbability: 0.02,
-  lateInjectionNs: 80_000,
-  lateEveryNCycles: 4,
-  ber: 1e-8,
-  crcDetects: 0.999999,
-  driftPpm: 10,
-  servoGain: 0.2,
-  gmStepNs: 5_000,
-  gmStepAtCycle: 6,
-  framesLimit: 300,
-  preemptibleCtrl: true,
-  cutThroughCtrl: true,
-};
+import { DEFAULT_PAYLOAD, tsnConfiguration, type RunPayload } from "@shared/tsn-panel";
 
 async function runTsnSim(payload: RunPayload): Promise<SimResult> {
-  const schedule = {
-    cycleNs: payload.cycleNs,
-    windows: [
-      {
-        name: "control-high",
-        startNs: 0,
-        endNs: payload.controlWindowNs,
-        priorities: [0],
-        guardBandNs: payload.preemptibleCtrl ? 0 : payload.guardBandNs,
-      },
-      {
-        name: "best-effort",
-        startNs: payload.controlWindowNs,
-        endNs: payload.cycleNs,
-        priorities: [1, 2, 3],
-        guardBandNs: 0,
-      },
-    ],
-  };
-
-  const flows: Flow[] = [
-    { ...DEFAULT_CTRL_FLOW, preemptible: payload.preemptibleCtrl, cutThrough: payload.cutThroughCtrl },
-    { ...DEFAULT_TLM_FLOW },
-  ];
-
-  const faults = {
-    dropProbability: payload.dropProbability,
-    lateInjectionNs: payload.lateInjectionNs,
-    lateEveryNCycles: payload.lateEveryNCycles,
-    clockStepNs: payload.gmStepNs,
-    clockStepAtCycle: payload.gmStepAtCycle,
-    ber: payload.ber,
-    crcDetects: payload.crcDetects,
-  };
-
-  const clock = {
-    driftPpm: payload.driftPpm,
-    servoGain: payload.servoGain,
-    noiseNs: 200,
-    gmStepNs: payload.gmStepNs,
-    gmStepAtCycle: payload.gmStepAtCycle,
-  };
-
   const res = await fetch("/api/sim/tsn", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      schedule,
-      flows,
-      cycles: payload.cycles,
-      hopLatencyNs: payload.hopLatencyNs,
-      faults,
-      clock,
-      framesLimit: payload.framesLimit,
-    }),
+    body: JSON.stringify(tsnConfiguration(payload)),
   });
   if (!res.ok) {
     const message = await res.text();
@@ -160,15 +45,18 @@ const NumberInput = ({
   </div>
 );
 
-export default function HelixTsnPanel() {
-  const [form, setForm] = useState<RunPayload>(DEFAULT_PAYLOAD);
-  const [result, setResult] = useState<SimResult | null>(null);
+export default function HelixTsnPanel({initial, observed, onLocalResult, singleRun}: {singleRun?:boolean; initial?:RunPayload; observed?:SimResult; onLocalResult?:(result?:SimResult|null)=>void} = {}) {
+  const [form, setForm] = useState<RunPayload>(initial ?? DEFAULT_PAYLOAD);
+  // Polls can deserialize the same observation repeatedly. Only a local
+  // Run may publish to the desktop's telemetry bus.
+  const [agentResult] = useState(observed);
+  const [result, setResult] = useState<SimResult | null>(agentResult ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   usePanelTelemetryPublisher(
     "tsn-sim",
     () => {
-      if (!result) return null;
+      if (!result || result === agentResult) return null;
       return {
         kind: "sim.tsn",
         metrics: {
@@ -183,8 +71,17 @@ export default function HelixTsnPanel() {
         sourceIds: ["client/src/components/HelixTsnPanel.tsx"],
       };
     },
-    [result],
+    [result, agentResult],
   );
+
+  const scrollArea=useRef<HTMLDivElement>(null);
+  const output=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const area=scrollArea.current, card=output.current;
+    if(!result || !area || !card) return;
+    // Only move the form's own scroll area, never the board or the desktop.
+    area.scrollTop+=card.getBoundingClientRect().top-area.getBoundingClientRect().top-8;
+  },[result]);
 
   const topMisses = useMemo(() => {
     if (!result) return [];
@@ -195,21 +92,25 @@ export default function HelixTsnPanel() {
 
   const handleRun = async () => {
     setBusy(true);
+    onLocalResult?.();
     setError(null);
     try {
       const sim = await runTsnSim(form);
       setResult(sim);
+      onLocalResult?.(sim);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setResult(null);
+      onLocalResult?.(null);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[360px,1fr] gap-4 text-slate-100 bg-slate-950/60 h-full overflow-auto p-4">
-      <Card className="bg-slate-900/70 border-slate-700">
+    <div ref={scrollArea} className="grid auto-rows-max gap-4 text-slate-100 bg-slate-950/60 h-full overflow-auto p-4"
+      style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%, 320px),1fr))"}}>
+      {!(singleRun && result) && <Card className="bg-slate-900/70 border-slate-700">
         <CardHeader>
           <CardTitle className="text-lg">TSN / Qbv Inputs</CardTitle>
         </CardHeader>
@@ -332,11 +233,11 @@ export default function HelixTsnPanel() {
           </div>
           {error && <div className="text-sm text-red-400">{error}</div>}
         </CardContent>
-      </Card>
+      </Card>}
 
-      <Card className="bg-slate-900/60 border-slate-700 overflow-hidden">
+      <Card ref={output} className="min-w-0 bg-slate-900/60 border-slate-700">
         <CardHeader>
-          <CardTitle className="text-lg">Results</CardTitle>
+          <CardTitle className="text-lg">Results{singleRun && result ? " · "+form.cycles+" cycles" : ""}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {!result && <div className="text-slate-400 text-sm">Run the simulator to see summary and FM log.</div>}

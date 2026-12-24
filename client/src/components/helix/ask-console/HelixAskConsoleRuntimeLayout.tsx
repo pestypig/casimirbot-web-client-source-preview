@@ -7,6 +7,7 @@ export type HelixAskConsoleRuntimeLayoutProps = {
   className?: string;
   layoutVariant: "hero" | "dock";
   surface: ReactNode;
+  bottomComposer?: ReactNode;
   workflowSuggestion?: ReactNode;
   goalPill?: ReactNode;
   steeringQueue?: ReactNode;
@@ -19,6 +20,7 @@ export function HelixAskConsoleRuntimeLayout({
   className,
   layoutVariant,
   surface,
+  bottomComposer = null,
   workflowSuggestion = null,
   goalPill = null,
   steeringQueue = null,
@@ -36,6 +38,7 @@ export function HelixAskConsoleRuntimeLayout({
         {turnList}
         {steeringQueue}
         {debugDrawer}
+        {bottomComposer}
       </HelixAskConsoleStack>
     </HelixAskErrorBoundary>
   );

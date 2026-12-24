@@ -1,3 +1,4 @@
+import {PromptCopy} from "./PromptCopy";
 import { useEffect, useMemo, useState } from "react";
 import type { EssencePromptProfile, EssencePromptVariant } from "@shared/essence-prompts";
 import {
@@ -23,9 +24,8 @@ export function EssencePromptPanel() {
   const [variants, setVariants] = useState<EssencePromptVariant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [variantStatus, setVariantStatus] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
 
   const activeProfile = useMemo(
     () => profiles.find((p) => p.id === activeId) ?? profiles[0] ?? null,
@@ -62,12 +62,6 @@ export function EssencePromptPanel() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (!copyStatus) return;
-    const t = setTimeout(() => setCopyStatus(null), 1600);
-    return () => clearTimeout(t);
-  }, [copyStatus]);
 
   const handleSave = async () => {
     if (!activeProfile) return;
@@ -107,20 +101,6 @@ export function EssencePromptPanel() {
     } catch (err) {
       setVariantStatus("Failed");
       setError(err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  const handleCopy = async (text: string) => {
-    if (!text) return;
-    try {
-      if (!navigator?.clipboard?.writeText) {
-        setCopyStatus("Clipboard unavailable");
-        return;
-      }
-      await navigator.clipboard.writeText(text);
-      setCopyStatus("Copied");
-    } catch (err) {
-      setCopyStatus(err instanceof Error ? err.message : "Copy failed");
     }
   };
 
@@ -172,21 +152,7 @@ export function EssencePromptPanel() {
             </ul>
           </div>
         </div>
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            onClick={() => handleCopy(variant.finalPrompt)}
-            className="rounded-md bg-cyan-500/80 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-500"
-          >
-            Copy prompt
-          </button>
-          <details className="group w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-xs text-white/80">
-            <summary className="cursor-pointer text-white/90">Show full prompt</summary>
-            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-black/60 p-2 text-[11px] leading-relaxed text-slate-200">
-              {variant.finalPrompt}
-            </pre>
-          </details>
-          {copyStatus && <span className="text-[11px] text-slate-300">{copyStatus}</span>}
-        </div>
+        <PromptCopy text={variant.finalPrompt}/>
       </div>
     );
   };

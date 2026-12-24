@@ -2,6 +2,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import {PanelDraft} from "@/lib/workstation/panelDraft";
 import { LocalMusicStudio } from "./LocalMusicStudio";
 import { cacheAccountCapabilityPolicy, clearCachedAccountCapabilityPolicy } from "@/lib/workstation/accountCapabilityPolicy";
 import { HELIX_USER_ACCOUNT_POLICY } from "@shared/helix-account-session";
@@ -20,6 +21,28 @@ function install(grant = true) {
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
   (window as any).casimirDesktop = { localMusic: api }; return api;
 }
+it("loads a preview draft without connecting, granting or submitting and preserves local edits",async()=>{
+  const api=install();
+  const settings={texture:"Warm haze",seconds:12,noMelody:false,baseSeed:32,variationSeed:42,
+    variation:0.55,levelDb:-6,cutoffHz:250} as const;
+  render(<PanelDraft.Provider value={{operation:"prepare_music",settings}}>
+    <LocalMusicStudio onLegacy={()=>{}}/>
+  </PanelDraft.Provider>);
+  const generate=screen.getByRole("button",{name:"Generate synth + mix"});
+  await waitFor(()=>expect(generate).toBeEnabled());
+  expect(screen.getByLabelText("Texture preset")).toHaveValue("Warm haze");
+  expect(screen.getByLabelText("Synth low-cut (Hz)")).toHaveValue(250);
+  expect(api.mock.calls.some(([cmd])=>["grant","submit","configure"].includes(cmd.type))).toBe(false);
+  fireEvent.change(screen.getByLabelText("Variation"),{target:{value:"0.75"}});
+  fireEvent.click(generate);
+  await waitFor(()=>expect(api.mock.calls.filter(([cmd])=>cmd.type==="submit")).toHaveLength(1));
+  expect(api.mock.calls.find(([cmd])=>cmd.type==="submit")![0].request.recipe).toMatchObject({
+    backing:{bass_asset_id:"asset:bass",drums_asset_id:"asset:drums"},
+    synthesis:{prompt:expect.stringMatching(/^Warm hazy/),no_lead_melody:false,base_seed:32,variation_seed:42,variation:.75},
+    clip:{duration_seconds:12},mix:{synth_level_db:-6,synth_highpass_hz:250},
+  });
+});
+
 it("sends a typed recipe preserving the selected stems and variation", async () => {
   const api = install(); render(<LocalMusicStudio onLegacy={() => {}} />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Generate synth + mix" })).not.toBeDisabled());

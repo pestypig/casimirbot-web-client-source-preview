@@ -17,15 +17,7 @@ import {compareExternalArcCommonMethodSettings,compareExternalArcForcingControls
 import {idealDipoleScaleDegeneracy} from '@shared/ferrofluid-external-magnet-scenario';
 import FerrofluidSurfaceRegistrationViewer from '../components/ferrofluid/FerrofluidSurfaceRegistrationViewer';
 
-const controls:[keyof Omit<FerrofluidAnalogueToyInput,'schemaVersion'>,string,number,number,number][]=[
-  ['sphereRadiusMm','Ferrofluid sphere radius · assumed mm',10,38,1],
-  ['flaskOffsetXMm','Flask center offset from plate axis · mm',-12,12,0.5],
-  ['plateToRingMm','Plate-to-ring center distance · assumed mm',20,100,1],
-  ['nominalDialRpm','Stirrer dial setting · nominal RPM',0,1800,25],
-  ['plateFieldRatio','Plate dipole strength · arbitrary ratio',0,2,0.05],
-  ['surroundBiasXRatio','Surrounding field · arbitrary horizontal ratio',-1,1,0.05],
-  ['gravityDisplayRatio','Gravity display bias · arbitrary ratio',0,1,0.05],
-];
+import {FerrofluidControls} from "../components/ferrofluid/FerrofluidControls";
 
 export default function FerrofluidAnaloguePanel(){
   const [input,setInput]=useState<FerrofluidAnalogueToyInput>(FERROFLUID_TOY_START);
@@ -203,22 +195,7 @@ export default function FerrofluidAnaloguePanel(){
           </svg>
           <p className="mt-2 text-xs text-slate-400">Amber/cyan dots show above/below-mean <em>display score</em> on one meridian. They are not observed fluid deformation or calibrated tesla values. The ring drawing is schematic.</p>
         </section>
-        <section className="rounded border border-slate-700 bg-slate-900/70 p-4" aria-label="Toy model controls">
-          <h2 className="font-medium">Change one assumption at a time</h2>
-          <div className="mt-3 space-y-3">{controls.map(([key,label,min,max,step])=><label key={key} className="block text-xs text-slate-200">
-            <span className="flex justify-between gap-2"><span>{label}</span><output>{input[key]}</output></span>
-            <input type="range" aria-label={label} min={min} max={max} step={step} value={input[key]}
-              onChange={event=>setInput(previous=>({...previous,[key]:Number(event.target.value)}))}
-              className="mt-1 w-full accent-cyan-400"/>
-          </label>)}</div>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-            <p>Nominal dial frequency: <strong>{result.nominalDriveHz.toFixed(2)} Hz</strong></p>
-            <p>Pattern contrast: <strong>{result.displayContrast.toFixed(2)}</strong> arbitrary</p>
-            <p>Bottom minus top display score: <strong>{result.lowerMinusUpperDisplayScore.toFixed(2)}</strong></p>
-            <p>Ring spin field change: <strong>none in ideal axial symmetry</strong></p>
-          </div>
-          <p className="mt-3 text-xs text-amber-200">{result.pointDipoleCaution?'The sphere is close to the RC62 ring relative to its size; point-dipole near-field error may be large. ':''}Dial RPM is not a measured rotor rate. Bias and gravity controls are dimensionless display parameters, not electromagnetic setpoints.</p>
-        </section>
+        <FerrofluidControls input={input} setInput={setInput} result={result}/>
       </div>
       <section className="rounded border border-cyan-800 bg-slate-900/70 p-4 text-sm" aria-label="Measured arc evidence and candidate response">
         <h2 className="font-medium">Measured drive and candidate response</h2>

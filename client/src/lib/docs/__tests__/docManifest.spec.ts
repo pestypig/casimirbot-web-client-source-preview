@@ -198,6 +198,15 @@ describe("filterDocManifestEntries", () => {
     expect(legacyAudit?.docClass).toBe("legacy-development");
   });
 
+  it("puts engineering evidence and work packets in Development without promoting retrieval authority",()=>{
+    for (const folder of ["docs/work-packets/","docs/evidence/"]) {
+      const rows=DOC_MANIFEST.filter(entry=>entry.relativePath.startsWith(folder));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every(entry=>entry.docClass==="current-development")).toBe(true);
+      expect(rows.every(entry=>entry.retrievalStatus!=="primary" && !entry.canonical)).toBe(true);
+    }
+  });
+
   it("keeps Uncategorized as an exception bucket after folder taxonomy rules are applied", () => {
     const counts = DOC_MANIFEST.reduce(
       (acc, entry) => {

@@ -4,7 +4,6 @@ import { createWorkstationProcessGraphDisplaySelector } from "@/lib/workstation/
 import { renderWorkstationProcessGraphSvg } from "@/lib/workstation/processGraph/renderProcessGraphSvg";
 import type {
   WorkstationProcessGraphTimelineEntry,
-  WorkstationProcessNode,
 } from "@/lib/workstation/processGraph/processGraphTypes";
 import { useWorkstationProcessGraphStore } from "@/store/useWorkstationProcessGraphStore";
 
@@ -31,22 +30,7 @@ function statusTone(status: string): string {
   }
 }
 
-function matchesFilter(node: WorkstationProcessNode, filter: string): boolean {
-  if (!filter) return true;
-  const needle = filter.toLowerCase();
-  return [
-    node.id,
-    node.kind,
-    node.label,
-    node.status,
-    node.panelId,
-    node.traceId,
-    node.jobId,
-    node.artifactKind,
-  ]
-    .filter(Boolean)
-    .some((value) => String(value).toLowerCase().includes(needle));
-}
+import {matchesFilter} from "@shared/panel-records";
 
 export default function WorkstationProcessGraphPanel() {
   const graph = useWorkstationProcessGraphStore((state) => state.graph);

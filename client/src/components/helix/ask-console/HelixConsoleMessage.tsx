@@ -10,7 +10,7 @@ export type HelixConsoleMessageProps = {
 
 /** Shared transcript presentation; the conversation owner still controls admission and Send. */
 export function HelixConsoleMessage({ author, text, kind, context }: HelixConsoleMessageProps) {
-  return <article className={`rounded-lg border px-3 py-2 ${kind === "agent"
+  return <article data-speaker={kind} className={`rounded-lg border px-3 py-2 ${kind === "agent"
     ? "border-fuchsia-300/20 bg-fuchsia-400/[0.08]"
     : "border-white/10 bg-white/[0.04]"}`}>
     <p className={`text-xs font-semibold ${kind === "agent" ? "text-fuchsia-100" : "text-cyan-100"}`}>

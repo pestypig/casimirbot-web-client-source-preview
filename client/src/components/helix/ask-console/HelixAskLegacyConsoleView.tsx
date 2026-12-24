@@ -71,10 +71,12 @@ export function HelixAskLegacyConsoleView({
   workflowSuggestion,
   ...props
 }: HelixAskLegacyConsoleViewProps) {
+  const [subscriberPillTarget, setSubscriberPillTarget] = React.useState<HTMLDivElement | null>(null);
   const resolvedTurnList = turnList ?? (turnListState ?
     <HelixAskTurnListSurface {...turnListState} ref={turnListRef}>{turnListContent}</HelixAskTurnListSurface>
     : turnListContent ?? null);
   const selectedChannel = conversationWorkspace?.selectedChannel ?? "private_ask";
+  const subscriberSelected = selectedChannel === "managed_text" && conversationWorkspace?.subscriberAgentAvailable === true;
   const selectedContentState = surfaceContentState ? {
     ...surfaceContentState,
     selectedChannel,
@@ -97,9 +99,14 @@ export function HelixAskLegacyConsoleView({
   // subtree mounted while another channel owns the visible pill; otherwise
   // selecting a room tears down its own admission and starts a request loop.
   const managedTextSelected = selectedChannel === "managed_text";
+  const bottomComposer = subscriberSelected && surfaceContentState ?
+    <div ref={setSubscriberPillTarget} aria-label="CasimirBot Agent composer"
+      className="order-last relative z-10 w-full shrink-0 pt-2">
+      {!conversationWorkspace?.privateApiBindingConversationId && <p>Open a chat to start.</p>}
+    </div> : null;
   const resolvedSurface = conversationWorkspace && surfaceFrameState ? <>
-    <div className={surface || managedTextSelected ? "hidden" : "w-full"}
-      aria-hidden={surface || managedTextSelected ? true : undefined}>
+    <div className={(surface || managedTextSelected) ? "hidden" : "w-full"}
+      aria-hidden={(surface || managedTextSelected) ? true : undefined}>
       {privateAskSurface}
     </div>
     {managedTextSelected ? null : surface}
@@ -111,8 +118,10 @@ export function HelixAskLegacyConsoleView({
   return (
     <HelixAskConsoleRuntimeLayout
       {...props}
+      className={subscriberSelected ? [props.className,"flex min-h-0 flex-col"].filter(Boolean).join(" ") : props.className}
       layoutVariant={layoutVariant}
       surface={resolvedSurface}
+      bottomComposer={bottomComposer}
       workflowSuggestion={showingOtherChannel ? null : workflowSuggestion}
       debugDrawer={
         showingOtherChannel ? null : debugDrawer ??
@@ -124,7 +133,9 @@ export function HelixAskLegacyConsoleView({
       errorLine={showingOtherChannel ? null : resolvedErrorLine}
       goalPill={showingOtherChannel ? null : resolvedGoalPill}
       steeringQueue={showingOtherChannel ? null : resolvedSteeringQueue}
-      turnList={conversationWorkspace ? <HelixConsoleConversationWorkspace {...conversationWorkspace} layoutVariant={layoutVariant}>
+      turnList={conversationWorkspace ? <HelixConsoleConversationWorkspace {...conversationWorkspace} layoutVariant={layoutVariant}
+        subscriberPill={subscriberSelected && subscriberPillTarget && surfaceContentState
+          ? { target: subscriberPillTarget, composer: surfaceContentState.composer } : undefined}>
         {resolvedTurnList}
       </HelixConsoleConversationWorkspace> : resolvedTurnList}
     />

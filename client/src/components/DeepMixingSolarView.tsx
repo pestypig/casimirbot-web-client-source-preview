@@ -9,54 +9,14 @@ type Props = {
   routeIds?: string[];
 };
 
-type PolylinePoint = { x_au: number; y_au: number; alpha?: number };
-
-function ringAU(radiusAU: number, segments: number, alpha = 0.65): PolylinePoint[] {
-  const pts: PolylinePoint[] = [];
-  for (let i = 0; i <= segments; i++) {
-    const t = (i / segments) * (Math.PI * 2);
-    pts.push({
-      x_au: radiusAU * Math.cos(t),
-      y_au: radiusAU * Math.sin(t),
-      alpha,
-    });
-  }
-  return pts;
-}
-
-function phasingTicks(radiusAU: number, count: number): PolylinePoint[] {
-  if (count <= 0) return [];
-  const pts: PolylinePoint[] = [];
-  const tickAngle = (2 * Math.PI) / count;
-  const tickLength = radiusAU * 0.045;
-  for (let i = 0; i < count; i++) {
-    const theta = i * tickAngle;
-    const xBase = radiusAU * Math.cos(theta);
-    const yBase = radiusAU * Math.sin(theta);
-    const xOuter = (radiusAU + tickLength) * Math.cos(theta);
-    const yOuter = (radiusAU + tickLength) * Math.sin(theta);
-    pts.push({ x_au: xBase, y_au: yBase, alpha: 0 }); // anchor, invisible
-    pts.push({ x_au: xBase, y_au: yBase, alpha: 0.45 });
-    pts.push({ x_au: xOuter, y_au: yOuter, alpha: 0.45 });
-    pts.push({ x_au: xOuter, y_au: yOuter, alpha: 0 });
-  }
-  return pts;
-}
+import { solarRing } from "@shared/panel-solar-ring";
 
 export function DeepMixingSolarView({
   ringSegments = 720,
   phasingMarkers = 12,
   routeIds = ["SUN"],
 }: Props) {
-  const R_SUN_AU = 6.957e8 / 1.496e11;
-  const R_TACH_AU = 0.70 * R_SUN_AU;
-
-  const poly = useMemo(() => {
-    const base = ringAU(R_TACH_AU, ringSegments);
-    const ticks = phasingTicks(R_TACH_AU, phasingMarkers);
-    const filteredTicks = ticks.filter((pt) => Number.isFinite(pt.x_au) && Number.isFinite(pt.y_au));
-    return [...base, ...filteredTicks];
-  }, [R_TACH_AU, ringSegments, phasingMarkers]);
+  const poly = useMemo(() => solarRing(ringSegments, phasingMarkers), [ringSegments, phasingMarkers]);
 
   return (
     <div className="space-y-2">

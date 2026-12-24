@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import {
@@ -181,7 +182,8 @@ function InstalledAccountServicesPanel() {
   const runtime = useRuntimeSurface();
   const openPanel = useWorkstationLayoutStore((state) =>
     state.openPanelInActiveGroup);
-  const [activeTab, setActiveTab] = useState<PanelTab>("overview");
+  const prepared=usePanelDraft("prepare_services");
+  const [activeTab, setActiveTab] = useState<PanelTab>(prepared?.tab??"overview");
   const [projection, setProjection] =
     useState<HelixInstalledAccountServices | null>(null);
   const [loading, setLoading] = useState(false);

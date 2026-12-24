@@ -189,6 +189,25 @@ export function TaskbarShelf({
   );
 }
 
+const clickOptions:Record<DesktopClickBehavior,string>={
+  ToggleMinimize:"Toggle minimize (Windows style)", FocusOnly:"Focus only (macOS style)",
+};
+
+export function TaskbarClickChoices({proposed,onApplied}:{proposed?:DesktopClickBehavior;onApplied?:(behavior:DesktopClickBehavior)=>void}) {
+  const current=useDesktopStore(state=>state.clickBehavior);
+  const change=useDesktopStore(state=>state.setClickBehavior);
+  return <fieldset className="space-y-3">
+    <legend className="mb-2 font-medium">Taskbar click behavior</legend>
+    {proposed && <p>Suggested setting · {clickOptions[proposed]}</p>}
+    {(Object.keys(clickOptions) as DesktopClickBehavior[]).map(option=>
+      <label key={option} className="flex items-center gap-3">
+        <input type="radio" checked={current===option} onChange={()=>{change(option);if(useDesktopStore.getState().clickBehavior===option) onApplied?.(option);}}/>
+        {clickOptions[option]}
+      </label>)}
+    <p className="text-xs text-slate-300">Selecting an option changes this desktop immediately.</p>
+  </fieldset>;
+}
+
 function TaskbarSettings({
   clickBehavior,
   onChange,
@@ -229,10 +248,10 @@ function TaskbarSettings({
           onValueChange={(value) => onChange(value as DesktopClickBehavior)}
         >
           <DropdownMenuRadioItem value="ToggleMinimize">
-            Toggle minimize (Windows style)
+            {clickOptions.ToggleMinimize}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="FocusOnly">
-            Focus only (macOS style)
+            {clickOptions.FocusOnly}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

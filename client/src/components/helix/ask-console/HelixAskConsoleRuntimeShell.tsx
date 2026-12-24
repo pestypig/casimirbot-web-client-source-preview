@@ -1,3 +1,4 @@
+import {useSubscriberPreviewSelection} from "@/lib/workstation/subscriberPreviewSelection";
 import React, { Suspense, useState } from "react";
 import { requestWorkstationGuidance } from "@/lib/workstation/workstationGuidance";
 import { HelixLoadingMark } from "@/components/common/HelixLoadingMark";
@@ -36,6 +37,7 @@ export function HelixAskConsoleRuntimeShell({
   ...props
 }: HelixAskConsoleRuntimeShellProps) {
   const [activityOpen, setActivityOpen] = useState(false);
+  const agentChat=useSubscriberPreviewSelection(state=>!!state.chat);
   const observer = (
     <div className="flex shrink-0 justify-end gap-3 py-1 text-xs">
       <Sheet open={activityOpen} onOpenChange={setActivityOpen}>
@@ -43,7 +45,12 @@ export function HelixAskConsoleRuntimeShell({
         <SheetContent className="overflow-y-auto border-slate-700 bg-slate-950 text-slate-100 sm:max-w-lg">
           <SheetTitle className="text-slate-100">Activity & setup</SheetTitle>
           <SheetDescription>Optional diagnostics and connection setup. Close this drawer to return to chat.</SheetDescription>
-          <HelixOperatorActivityPanel />
+          {agentChat ? <>
+            <p className="my-3 text-sm text-slate-300">Open Show work on a message for its tool activity, setup checks and usage. Review pending actions in the conversation or Window Preview.</p>
+            <details><summary className="cursor-pointer text-sm">Other workstation activity</summary>
+              <HelixOperatorActivityPanel />
+            </details>
+          </> : <HelixOperatorActivityPanel />}
           <details className="mt-4 rounded-lg border border-slate-700 p-3">
             <summary className="cursor-pointer text-sm">External agent setup</summary>
             <p className="mt-3 text-sm text-slate-300">
@@ -89,7 +96,7 @@ export function HelixAskConsoleRuntimeShell({
         <HelixAskLegacyRuntimeBridge {...buildHelixAskConsoleRuntimeBridgeProps(props)} />
       </Suspense>
       </div>
-      <div className="shrink-0"><BoundAgentActiveChatPromptDisplay /></div>
+      {!agentChat && <div className="shrink-0"><BoundAgentActiveChatPromptDisplay /></div>}
       {observer}
     </div>
   );

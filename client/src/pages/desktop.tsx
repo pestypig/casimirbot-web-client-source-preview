@@ -1,5 +1,5 @@
 ﻿import { captureAccountOperationScope } from "@/lib/workstation/accountOperationScope";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   panelRegistry,
   getPanelDef,
@@ -50,6 +50,8 @@ import {
 } from "@/lib/workstation/workstationActionContract";
 import { executeWorkstationActionWithLedger } from "@/lib/workstation/workstationActionExecutor";
 import { runWorkstationJob } from "@/lib/workstation/jobExecutor";
+import {queueSetupReview} from "@/components/workstation/window-preview/setupScope";
+import { receivePanelWork } from "@/lib/workstation/panelFeed";
 import { isAccountPanelAccessible } from "@/lib/workstation/launchPanelPolicy";
 import { emitHelixWorkstationProceduralStep } from "@/lib/workstation/proceduralPlaybackContract";
 import { startWorkstationClipboardCapture } from "@/lib/workstation/workstationClipboard";
@@ -74,10 +76,12 @@ import {
 } from "@/lib/workstation/workstationDeepLink";
 import { parseWorkstationLinkMetaFromUrl } from "@shared/workstation-link-meta";
 import { useProfileStorageSync } from "@/lib/workstation/profileStorageSync";
+import { presentRemoteWorkDesktopLaunch } from "@/lib/workstation/remoteWorkDesktopLaunch";
 import { usePersonalMcpSavedResume } from "@/hooks/usePersonalMcpSavedResume";
 import {
   HELIX_ACCOUNT_CAPABILITY_POLICY_EVENT,
   fetchAccountCapabilityPolicy,
+  readCachedAccountProfileIdentity,
   readCachedAccountCapabilityPolicy,
 } from "@/lib/workstation/accountCapabilityPolicy";
 import {
@@ -102,6 +106,18 @@ const ESSENCE_CONSOLE_PANEL_ID = "agi-essence-console";
 const HELIX_CONVERSATION_TRACE_PANEL_ID = "workstation-workflow-timeline";
 const NOISE_GENS_AUTO_OPEN_SUPPRESS = new Set([ESSENCE_CONSOLE_PANEL_ID]);
 const WORKSTATION_PROCEDURAL_STEP_DELAY_MS = 220;
+
+// Start loading the retained foreground panel before React mounts the shell
+// and its separate Ask dock. The panel host still decides whether it can open.
+if (typeof window !== "undefined" && window.casimirDesktop?.getRuntimeSnapshot &&
+    window.location.pathname === "/desktop") {
+  const { activeGroupId, groups } = useWorkstationLayoutStore.getState();
+  const focusedPanel = parseWorkstationViewStateFromUrl(window.location.href).focusPanel ??
+    groups[activeGroupId]?.activePanelId;
+  if (focusedPanel === "project-window-preview") {
+    void getPanelDef(focusedPanel)?.loader().catch(() => undefined);
+  }
+}
 
 function sleep(ms: number) {
   return new Promise<void>((resolve) => {
@@ -160,12 +176,15 @@ function collectPanelIdsFromStructure(
   }
 }
 
+const SubscriberReviewInbox = lazy(async () => ({default:(await import("@/components/agent-access/SetupContractInbox")).SetupContractInbox}));
+
 export default function DesktopPage({
   layoutVariant = "desktop",
 }: {
   layoutVariant?: "desktop" | "mobile";
 }) {
   useProfileStorageSync();
+  const [subscriberReviewId,setSubscriberReviewId] = useState<string | null>(null);
   usePersonalMcpSavedResume();
   useNarratorHoverFocusInspector();
   const { windows, registerFromManifest, open } = useDesktopStore();
@@ -405,11 +424,33 @@ export default function DesktopPage({
     const present = (candidate: unknown) => {
       const request = coerceWorkstationGuidanceRequest(candidate);
       if (!request) return;
+      if(candidate && typeof candidate==="object" && "panelWork" in candidate) {
+        if(request.panelId!=="project-window-preview" || !receivePanelWork(candidate.panelWork,canOpenPanelForAccount)) return;
+      }
+      const subscriberReview = /^subscriber-setup-contract-review:([a-f0-9-]{36})$/.exec(request.targetId ?? "");
+      if(request.panelId==="agent-access" && canOpenPanelForAccount("agent-access") &&
+          canOpenPanelForAccount("project-window-preview") && request.targetId){
+        const identity=readCachedAccountProfileIdentity();
+        if(identity.profileId && queueSetupReview(request.targetId,identity.profileId,identity.revision)){
+          openPanelUniversal("project-window-preview");
+          return;
+        }
+      }
+      if (request.panelId === "agent-access" && subscriberReview) {
+        setSubscriberReviewId(subscriberReview[1]);
+        return;
+      }
       if (request.panelId) openPanelUniversal(request.panelId);
       requestWorkstationGuidance(request);
     };
     return subscribe(present);
-  }, [openPanelUniversal]);
+  }, [openPanelUniversal,canOpenPanelForAccount]);
+
+  useEffect(() => window.casimirDesktop?.onRemoteWorkLaunch?.(candidate => {
+    const panel = "project-window-preview";
+    if (!canOpenPanelForAccount(panel)) return;
+    presentRemoteWorkDesktopLaunch(candidate, () => applyWorkstationViewState({ panels: [], focusPanel: panel }));
+  }), [applyWorkstationViewState, canOpenPanelForAccount]);
 
   useEffect(() => {
     const handleKnowledgeOpen = (event: Event) => {
@@ -1196,6 +1237,10 @@ export default function DesktopPage({
   );
   return (
     <ConnectionHealthProvider>
+    {subscriberReviewId && <Suspense fallback={null}><div className="hidden">
+      <SubscriberReviewInbox key={subscriberReviewId} presentRequestId={subscriberReviewId}
+        onDismiss={() => setSubscriberReviewId(null)} />
+    </div></Suspense>}
     <Dialog open={settingsOpen} onOpenChange={handleSettingsOpenChange}>
       <RoomServiceEntry />
       {userSettings.enableSplashCursor && <SplashCursor />}

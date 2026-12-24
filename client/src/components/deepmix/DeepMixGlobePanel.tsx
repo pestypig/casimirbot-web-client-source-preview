@@ -85,11 +85,11 @@ function MixingRing({ activity01 }: { activity01: number }) {
 }
 
 // -------------------- Main Panel --------------------
-export default function DeepMixGlobePanel() {
+export default function DeepMixGlobePanel({initial}: {initial?:{ships:number; ratePerShipKgS:number; horizonYears:number}} = {}) {
   // Controls
-  const [ships, setShips] = useState<number>(700_000_000);
-  const [rateKgS, setRateKgS] = useState<number>(5e4);
-  const [horizonYrs, setHorizonYrs] = useState<number>(200);
+  const [ships, setShips] = useState<number>(initial?.ships ?? 700_000_000);
+  const [rateKgS, setRateKgS] = useState<number>(initial?.ratePerShipKgS ?? 5e4);
+  const [horizonYrs, setHorizonYrs] = useState<number>(initial?.horizonYears ?? 200);
   const [exportStatus,setExportStatus]=useState('');
 
   // Base params + luminosity proxy

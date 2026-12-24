@@ -69,9 +69,16 @@ export function WorkstationPanelTabs({ groupId }: { groupId: string }) {
   }, [availablePanels, panelSearch, t]);
 
   useEffect(() => {
-    // Home is the workspace entry point for signed-out and signed-in users.
+    const store = useWorkstationLayoutStore.getState();
+    const root = store.root.groupId;
+    const selected = store.groups[root]?.activePanelId;
+    const landing = !store.environmentHomePolicyResolved &&
+      (!selected || selected === ENVIRONMENT_HOME_PANEL_ID || store.pendingEnvironmentHomeFocus);
     setHomeEnabled(true);
-  }, [setHomeEnabled]);
+    if (landing && availablePanels.some(panel => panel.id === "project-window-preview")) {
+      store.openPanelInGroup(root, "project-window-preview");
+    }
+  }, [setHomeEnabled, availablePanels]);
 
   useEffect(() => {
     let active = true;

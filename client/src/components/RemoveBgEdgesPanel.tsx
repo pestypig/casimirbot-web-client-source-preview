@@ -41,70 +41,71 @@ function CodeBlock({ value }: { value: string }) {
   );
 }
 
-export default function RemoveBgEdgesPanel() {
+import type {z} from "zod";
+import {imageParameters,type imageSettings} from "@shared/panel-steps";
+import {ImageParameterSummary} from "./ImageParameterSummary";
+
+export default function RemoveBgEdgesPanel({initial,onLocalResult,expiresAt}:{expiresAt?:number;initial?:z.infer<typeof imageSettings>;onLocalResult?:(ready:boolean)=>void} = {}) {
+  const compact=expiresAt!==undefined;
+  const uploadId = React.useId();
   const [file, setFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [resultUrl, setResultUrl] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [method, setMethod] = React.useState<"largest-contour" | "grabcut">("largest-contour");
-  const [morph, setMorph] = React.useState(15);
-  const [feather, setFeather] = React.useState(1);
-  const [blur, setBlur] = React.useState(3);
-  const [sigma, setSigma] = React.useState(0.2);
-  const [cannyLow, setCannyLow] = React.useState<string>("20");
-  const [cannyHigh, setCannyHigh] = React.useState<string>("80");
-  const [grabcutBorder, setGrabcutBorder] = React.useState(12);
-  const [invert, setInvert] = React.useState(false);
+  const [method, setMethod] = React.useState<"largest-contour" | "grabcut">(initial?.method ?? "largest-contour");
+  const [morph, setMorph] = React.useState(initial?.morph ?? 15);
+  const [feather, setFeather] = React.useState(initial?.feather ?? 1);
+  const [blur, setBlur] = React.useState(initial?.blur ?? 3);
+  const [sigma, setSigma] = React.useState(initial?.sigma ?? 0.2);
+  const [cannyLow, setCannyLow] = React.useState<string>(initial ? String(initial.cannyLow ?? "") : "20");
+  const [cannyHigh, setCannyHigh] = React.useState<string>(initial ? String(initial.cannyHigh ?? "") : "80");
+  const [grabcutBorder, setGrabcutBorder] = React.useState(initial?.grabcutBorder ?? 12);
+  const [invert, setInvert] = React.useState(initial?.invert ?? false);
 
-  const revokeUrls = React.useCallback(() => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    if (resultUrl) URL.revokeObjectURL(resultUrl);
-  }, [previewUrl, resultUrl]);
+  const active=React.useRef<AbortController | null>(null);
+  React.useEffect(()=>()=>active.current?.abort(),[]);
+  React.useEffect(()=>()=>{if(previewUrl) URL.revokeObjectURL(previewUrl);},[previewUrl]);
+  React.useEffect(()=>()=>{if(resultUrl) URL.revokeObjectURL(resultUrl);},[resultUrl]);
+  const effective=React.useMemo(()=>{
+    try {
+      return imageParameters({method,morph,feather,blur,sigma,grabcutBorder,invert,
+        cannyLow:cannyLow===""?null:Number(cannyLow),cannyHigh:cannyHigh===""?null:Number(cannyHigh)});
+    } catch {return null;}
+  },[method,morph,feather,blur,sigma,grabcutBorder,invert,cannyLow,cannyHigh]);
 
-  React.useEffect(() => () => revokeUrls(), [revokeUrls]);
+  function clearResult(){
+    setResultUrl(null);
+    setStatus(null);
+    onLocalResult?.(false);
+  }
+  function onFileSelect(incoming?:File|null) {
+    setFile(incoming??null);
+    setPreviewUrl(incoming ? URL.createObjectURL(incoming) : null);
+  }
 
-  const onFileSelect = React.useCallback(
-    (incoming?: File | null) => {
-      revokeUrls();
-      if (!incoming) {
-        setFile(null);
-        setPreviewUrl(null);
-        setResultUrl(null);
-        return;
-      }
-      setFile(incoming);
-      setPreviewUrl(URL.createObjectURL(incoming));
-      setResultUrl(null);
-    },
-    [revokeUrls]
-  );
-
-  const handleProcess = React.useCallback(async () => {
-    if (!file) {
-      setStatus("Pick a PNG to process.");
+  async function handleProcess() {
+    if (!file || !effective || active.current) return;
+    if(expiresAt!==undefined && Date.now()>=expiresAt) {
+      setStatus("Request expired. No image was sent.");
       return;
     }
+    const request=new AbortController();
+    active.current=request;
     setIsLoading(true);
+    onLocalResult?.(false);
     setStatus("Processing…");
     setResultUrl(null);
     try {
       const form = new FormData();
       form.append("image", file);
-      form.append("method", method);
-      if (Number.isFinite(morph)) form.append("morph", String(morph));
-      if (Number.isFinite(feather) && feather > 0) form.append("feather", String(feather));
-      if (Number.isFinite(blur)) form.append("blur", String(blur));
-      if (Number.isFinite(sigma)) form.append("sigma", String(sigma));
-      const cl = Number(cannyLow);
-      const ch = Number(cannyHigh);
-      if (Number.isFinite(cl)) form.append("cannyLow", String(cl));
-      if (Number.isFinite(ch)) form.append("cannyHigh", String(ch));
-      if (Number.isFinite(grabcutBorder)) form.append("grabcutBorder", String(grabcutBorder));
-      if (invert) form.append("invert", "1");
+      for(const [key,value] of Object.entries(effective.parameters)) {
+        if(value!==null) form.append(key,typeof value==="boolean" ? (value?"1":"0") : String(value));
+      }
       const res = await fetch("/api/tools/remove-bg-edges", {
         method: "POST",
         body: form,
+        signal: request.signal,
       });
       if (!res.ok) {
         const payload = await res.json().catch(() => ({}));
@@ -112,46 +113,38 @@ export default function RemoveBgEdgesPanel() {
         throw new Error(message);
       }
       const blob = await res.blob();
+      if(request.signal.aborted) return;
+      if(blob.type!=="image/png" || !blob.size) throw Error("The service did not return a PNG.");
       const url = URL.createObjectURL(blob);
       setResultUrl(url);
+      onLocalResult?.(true);
       setStatus("Done. Download or right-click → Save as PNG.");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if(request.signal.aborted) return;
       const message = err instanceof Error ? err.message : "Background removal failed.";
       setStatus(message);
     } finally {
-      setIsLoading(false);
+      active.current=null;
+      if(!request.signal.aborted) setIsLoading(false);
     }
-  }, [file, feather, method, morph, blur, sigma, cannyLow, cannyHigh, grabcutBorder, invert]);
+  }
 
-  const applyPreset = React.useCallback(
-    (kind: "badge" | "grabcut") => {
-      if (kind === "badge") {
-        setMethod("largest-contour");
-        setBlur(3);
-        setSigma(0.2);
-        setMorph(15);
-        setFeather(1);
-        setCannyLow("20");
-        setCannyHigh("80");
-        setInvert(false);
-      } else {
-        setMethod("grabcut");
-        setBlur(3);
-        setSigma(0.2);
-        setMorph(15);
-        setFeather(1);
-        setCannyLow("20");
-        setCannyHigh("80");
-        setGrabcutBorder(12);
-        setInvert(false);
-      }
-    },
-    []
-  );
+  function applyPreset(kind: "badge" | "grabcut") {
+    clearResult();
+    setMethod(kind==="badge"?"largest-contour":"grabcut");
+    setBlur(3);
+    setSigma(0.2);
+    setMorph(15);
+    setFeather(1);
+    setCannyLow("20");
+    setCannyHigh("80");
+    setGrabcutBorder(12);
+    setInvert(false);
+  }
 
   return (
-    <div className="h-full w-full overflow-auto bg-slate-950/90 p-4 text-slate-50">
-      <div className="mb-4 flex flex-col gap-2">
+    <div className={compact?"w-full text-slate-50":"h-full w-full overflow-auto bg-slate-950/90 p-4 text-slate-50"}>
+      {!compact && <div className="mb-4 flex flex-col gap-2">
         <div className="text-[11px] uppercase tracking-[0.18em] text-cyan-300">PNG edge cutter</div>
         <div className="flex flex-wrap items-baseline gap-2">
           <h1 className="text-xl font-semibold text-white">remove_bg_edges.py</h1>
@@ -171,204 +164,208 @@ export default function RemoveBgEdgesPanel() {
             Mode: grabcut (refines edge mask)
           </Badge>
         </div>
-      </div>
+      </div>}
 
-      <div className="grid gap-3 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className={compact?"grid grid-cols-1 gap-2":"grid gap-3 lg:grid-cols-[1.1fr_0.9fr]"}>
         <Card className="border-slate-800/80 bg-slate-900/70">
-          <CardHeader>
-            <CardTitle className="text-base text-white">Drop a PNG and go</CardTitle>
+          {!compact && <CardHeader>
+            <CardTitle className="text-base text-white">Choose a PNG</CardTitle>
             <CardDescription className="text-slate-300">
-              Upload locally, the server runs <code className="rounded bg-slate-800 px-1 py-[1px] text-[11px]">remove_bg_edges.py</code>, and returns a
+              Choose a PNG. Remove background sends it to the server, which runs <code className="rounded bg-slate-800 px-1 py-[1px] text-[11px]">remove_bg_edges.py</code>, and returns a
               transparent PNG.
             </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <label
-              htmlFor="remove-bg-upload"
-              className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-700 bg-slate-900/60 px-4 py-6 text-center transition hover:border-cyan-500/60 hover:bg-slate-900"
-            >
-              <div className="text-sm font-semibold text-slate-100">Upload or drop a PNG</div>
-              <div className="mt-1 text-xs text-slate-400">Keeps the filename; returns a new PNG with alpha.</div>
-              <Input
-                id="remove-bg-upload"
-                type="file"
-                accept=".png,image/png"
-                className="hidden"
-                onChange={(e) => onFileSelect(e.target.files?.[0] ?? null)}
-              />
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
-              <span className="text-slate-400">Presets:</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="bg-slate-800 text-slate-100 hover:bg-slate-700"
-                type="button"
-                onClick={() => applyPreset("badge")}
+          </CardHeader>}
+          <CardContent className={compact?"space-y-3 p-2":"space-y-4"}>
+            <fieldset disabled={isLoading} onChange={clearResult} className="min-w-0 space-y-4">
+              <label
+                htmlFor={uploadId}
+                className="flex cursor-pointer focus-within:ring-2 focus-within:ring-cyan-400 flex-col items-center justify-center rounded-lg border border-dashed border-slate-700 bg-slate-900/60 px-4 py-6 text-center transition hover:border-cyan-500/60 hover:bg-slate-900"
               >
-                Badge (auto)
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="bg-slate-800 text-slate-100 hover:bg-slate-700"
-                type="button"
-                onClick={() => applyPreset("grabcut")}
-              >
-                GrabCut refine
-              </Button>
-            </div>
+                <div className="text-sm font-semibold text-slate-100">Choose a PNG</div>
+                <div className="mt-1 max-w-full break-all text-xs text-slate-400">{file ? file.name : "No file selected"}</div>
+                <Input
+                  id={uploadId}
+                  type="file"
+                  accept=".png,image/png"
+                  className="sr-only"
+                  onChange={(e) => onFileSelect(e.target.files?.[0] ?? null)}
+                />
+              </label>
 
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-method">
-                  Mode
-                </Label>
-                <select
-                  id="remove-bg-method"
-                  className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-2 text-sm text-slate-100 shadow-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value === "grabcut" ? "grabcut" : "largest-contour")}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
+                <span className="text-slate-400">Presets:</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="bg-slate-800 text-slate-100 hover:bg-slate-700"
+                  type="button"
+                  onClick={() => applyPreset("badge")}
                 >
-                  <option value="largest-contour">Largest contour (fast)</option>
-                  <option value="grabcut">GrabCut refine</option>
-                </select>
+                  Badge (auto)
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="bg-slate-800 text-slate-100 hover:bg-slate-700"
+                  type="button"
+                  onClick={() => applyPreset("grabcut")}
+                >
+                  GrabCut refine
+                </Button>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-morph">
-                  Morph kernel
-                </Label>
-                <Input
-                  id="remove-bg-morph"
-                  type="number"
-                  min={3}
-                  max={255}
-                  step={2}
-                  value={morph}
-                  onChange={(e) => setMorph(Number(e.target.value) || 0)}
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-feather">
-                  Feather (sigma)
-                </Label>
-                <Input
-                  id="remove-bg-feather"
-                  type="number"
-                  min={0}
-                  max={10}
-                  step={0.5}
-                  value={feather}
-                  onChange={(e) => setFeather(Number(e.target.value) || 0)}
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-            </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-blur">
-                  Blur (Gaussian k)
-                </Label>
-                <Input
-                  id="remove-bg-blur"
-                  type="number"
-                  min={1}
-                  max={25}
-                  step={1}
-                  value={blur}
-                  onChange={(e) => setBlur(Number(e.target.value) || 0)}
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-sigma">
-                  Auto-Canny sigma
-                </Label>
-                <Input
-                  id="remove-bg-sigma"
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={sigma}
-                  onChange={(e) => setSigma(Number(e.target.value) || 0)}
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-invert">
-                  Mask polarity
-                </Label>
-                <div className="flex items-center gap-2 text-sm text-slate-200">
-                  <input
-                    id="remove-bg-invert"
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-slate-600 bg-slate-900"
-                    checked={invert}
-                    onChange={(e) => setInvert(e.target.checked)}
-                  />
-                  <span>Invert (keep the other side)</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-canny-low">
-                  Canny low
-                </Label>
-                <Input
-                  id="remove-bg-canny-low"
-                  type="number"
-                  min={0}
-                  max={255}
-                  step={5}
-                  value={cannyLow}
-                  onChange={(e) => setCannyLow(e.target.value)}
-                  placeholder="auto"
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-slate-300" htmlFor="remove-bg-canny-high">
-                  Canny high
-                </Label>
-                <Input
-                  id="remove-bg-canny-high"
-                  type="number"
-                  min={0}
-                  max={255}
-                  step={5}
-                  value={cannyHigh}
-                  onChange={(e) => setCannyHigh(e.target.value)}
-                  placeholder="auto"
-                  className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
-                />
-              </div>
-              {method === "grabcut" && (
+              <div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%, 9rem),1fr))"}}>
                 <div className="space-y-1">
-                  <Label className="text-xs text-slate-300" htmlFor="remove-bg-border">
-                    GrabCut border (px)
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-method"}>
+                    Mode
+                  </Label>
+                  <select
+                    id={uploadId+"-method"}
+                    className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-2 text-sm text-slate-100 shadow-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value === "grabcut" ? "grabcut" : "largest-contour")}
+                  >
+                    <option value="largest-contour">Largest contour (fast)</option>
+                    <option value="grabcut">GrabCut refine</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-morph"}>
+                    Morph kernel
                   </Label>
                   <Input
-                    id="remove-bg-border"
+                    id={uploadId+"-morph"}
                     type="number"
-                    min={0}
-                    max={64}
-                    step={1}
-                    value={grabcutBorder}
-                    onChange={(e) => setGrabcutBorder(Number(e.target.value) || 0)}
+                    min={3}
+                    max={255}
+                    step={2}
+                    value={morph}
+                    onChange={(e) => setMorph(Number(e.target.value) || 0)}
                     className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
                   />
                 </div>
-              )}
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-feather"}>
+                    Feather (sigma)
+                  </Label>
+                  <Input
+                    id={uploadId+"-feather"}
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    value={feather}
+                    onChange={(e) => setFeather(Number(e.target.value) || 0)}
+                    className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                  />
+                </div>
+              </div>
 
+              <div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%, 9rem),1fr))"}}>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-blur"}>
+                    Blur (Gaussian k)
+                  </Label>
+                  <Input
+                    id={uploadId+"-blur"}
+                    type="number"
+                    min={1}
+                    max={25}
+                    step={1}
+                    value={blur}
+                    onChange={(e) => setBlur(Number(e.target.value) || 0)}
+                    className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-sigma"}>
+                    Auto-Canny sigma
+                  </Label>
+                  <Input
+                    id={uploadId+"-sigma"}
+                    type="number"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={sigma}
+                    onChange={(e) => setSigma(Number(e.target.value) || 0)}
+                    className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-invert"}>
+                    Mask polarity
+                  </Label>
+                  <div className="flex items-center gap-2 text-sm text-slate-200">
+                    <input
+                      id={uploadId+"-invert"}
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-600 bg-slate-900"
+                      checked={invert}
+                      onChange={(e) => setInvert(e.target.checked)}
+                    />
+                    <span>Invert (keep the other side)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%, 9rem),1fr))"}}>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-canny-low"}>
+                    Canny low
+                  </Label>
+                  <Input
+                    id={uploadId+"-canny-low"}
+                    type="number"
+                    min={0}
+                    max={255}
+                    step={5}
+                    value={cannyLow}
+                    onChange={(e) => setCannyLow(e.target.value)}
+                    placeholder="auto"
+                    className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-300" htmlFor={uploadId+"-canny-high"}>
+                    Canny high
+                  </Label>
+                  <Input
+                    id={uploadId+"-canny-high"}
+                    type="number"
+                    min={0}
+                    max={255}
+                    step={5}
+                    value={cannyHigh}
+                    onChange={(e) => setCannyHigh(e.target.value)}
+                    placeholder="auto"
+                    className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                  />
+                </div>
+                {method === "grabcut" && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-300" htmlFor={uploadId+"-border"}>
+                      GrabCut border (px)
+                    </Label>
+                    <Input
+                      id={uploadId+"-border"}
+                      type="number"
+                      min={0}
+                      max={64}
+                      step={1}
+                      value={grabcutBorder}
+                      onChange={(e) => setGrabcutBorder(Number(e.target.value) || 0)}
+                      className="w-full border-slate-700 bg-slate-900 text-sm text-slate-100"
+                    />
+                  </div>
+                )}
+              </div>
+
+            </fieldset>
+            {effective ? <ImageParameterSummary result={effective}/> :
+              <p role="alert">Check the number ranges. Set both Canny thresholds with low at or below high, or clear both for automatic detection.</p>}
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => void handleProcess()} disabled={isLoading} className="bg-cyan-600 hover:bg-cyan-500">
+              <Button onClick={() => void handleProcess()} disabled={isLoading || !file || !effective} className="bg-cyan-600 hover:bg-cyan-500">
                 {isLoading ? "Processing…" : "Remove background"}
               </Button>
               {status && <div className="text-sm text-slate-300">{status}</div>}
@@ -380,13 +377,13 @@ export default function RemoveBgEdgesPanel() {
         </Card>
 
         <Card className="border-slate-800/80 bg-slate-900/70">
-          <CardHeader>
+          {!compact && <CardHeader>
             <CardTitle className="text-base text-white">Preview</CardTitle>
             <CardDescription className="text-slate-300">
               Original on the left, output on the right. Right-click the result to save.
             </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3">
+          </CardHeader>}
+          <CardContent className={compact?"grid grid-cols-2 gap-2 p-2":"grid grid-cols-2 gap-3"}>
             <div className="flex flex-col gap-2">
               <div className="text-xs uppercase tracking-wide text-slate-400">Input</div>
               <div className="flex h-48 items-center justify-center overflow-hidden rounded-md border border-slate-800 bg-slate-950">
@@ -410,7 +407,7 @@ export default function RemoveBgEdgesPanel() {
                 <div className="flex items-center justify-end">
                   <a
                     href={resultUrl}
-                    download={file?.name ? `${file.name.replace(/\\.png$/i, "")}_cutout.png` : "cutout.png"}
+                    download={file?.name ? `${file.name.replace(/\.png$/i, "")}_cutout.png` : "cutout.png"}
                     className="text-xs font-semibold text-cyan-300 hover:text-cyan-100"
                   >
                     Download PNG
@@ -422,6 +419,7 @@ export default function RemoveBgEdgesPanel() {
         </Card>
       </div>
 
+      {!compact && <>
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="border-slate-800/80 bg-slate-900/70">
           <CardHeader>
@@ -486,6 +484,7 @@ export default function RemoveBgEdgesPanel() {
           </ul>
         </CardContent>
       </Card>
+      </>}
     </div>
   );
 }

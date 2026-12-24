@@ -1,3 +1,4 @@
+import {debateNdjson} from "@shared/panel-records";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { roleFromTool, normalizeEvent, type DebateRole } from "@/lib/agi/debate";
@@ -529,27 +530,7 @@ function handleExport(lines: Line[], traceId?: string) {
 
   if (typeof window === "undefined" || !lines.length) return;
 
-  const payload = lines.map((line) =>
-
-    JSON.stringify({
-
-      at: line.at,
-
-      role: line.role,
-
-      tool: line.tool,
-
-      status: line.status,
-
-      text: line.text,
-
-      essenceIds: line.essenceIds
-
-    })
-
-  );
-
-  const blob = new Blob([payload.join("\n")], { type: "application/x-ndjson" });
+  const blob = new Blob([debateNdjson(lines)], { type: "application/x-ndjson" });
 
   const url = URL.createObjectURL(blob);
 

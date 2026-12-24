@@ -26,7 +26,7 @@ const defaultParams: LocalRestQuery = {
   with_oort: false,
 };
 
-export const useLocalRestStars = create<State & Actions>((set, get) => ({
+export const createLocalRestStars = () => create<State & Actions>((set, get) => ({
   params: defaultParams,
   loading: false,
   count: 0,
@@ -67,3 +67,5 @@ export const useLocalRestStars = create<State & Actions>((set, get) => ({
     set({ unsubscribe: undefined });
   },
 }));
+
+export const useLocalRestStars=createLocalRestStars();

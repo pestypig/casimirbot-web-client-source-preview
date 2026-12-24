@@ -1,11 +1,8 @@
 import * as React from "react";
 import {SolarEvidenceStatus} from '../SolarEvidenceStatus';
 import type { TTelemetrySnapshot } from "@shared/star-telemetry";
-import {
-  EQUILIBRIUM_DISPERSION_MAX,
-  EQUILIBRIUM_HOLD_MS,
-  EQUILIBRIUM_R_STAR,
-} from "@shared/neuro-config";
+import {coherenceReadout} from "@shared/coherence-readout";
+import {CoherenceReadout} from "./CoherenceReadout";
 import { useCoherenceTelemetry, type CoherenceSessionType } from "@/hooks/useDebateTelemetry";
 
 const DEBATE_STORAGE_KEY = "debate:last-id";
@@ -83,13 +80,8 @@ const SnapshotView = ({
   const artifactEntries = Object.entries(artifactFlags).sort(([a], [b]) =>
     a.localeCompare(b),
   );
-  const gammaArtifactPass = artifactFlags.gamma_artifact_pass;
-  const gammaArtifactStatus =
-    typeof gammaArtifactPass === "number" && Number.isFinite(gammaArtifactPass)
-      ? gammaArtifactPass >= 0.5
-        ? "pass"
-        : "fail"
-      : "unknown";
+  const diagnostic=coherenceReadout(snapshot);
+  const {gammaArtifactStatus,holdMs,equilibriumRStar,equilibriumDispersionMax,equilibriumHoldMsTarget}=diagnostic;
   const gammaArtifactTone =
     gammaArtifactStatus === "pass"
       ? "text-emerald-200"
@@ -108,40 +100,6 @@ const SnapshotView = ({
       : snapshot.equilibrium
         ? "text-emerald-200"
         : "text-amber-200";
-  const equilibriumRStar = snapshot.equilibrium_r_star ?? EQUILIBRIUM_R_STAR;
-  const equilibriumDispersionMax =
-    snapshot.equilibrium_dispersion_max ?? EQUILIBRIUM_DISPERSION_MAX;
-  const equilibriumHoldMsTarget =
-    snapshot.equilibrium_hold_ms_threshold ?? EQUILIBRIUM_HOLD_MS;
-  const holdMs =
-    typeof snapshot.equilibrium_hold_ms === "number" &&
-    Number.isFinite(snapshot.equilibrium_hold_ms)
-      ? snapshot.equilibrium_hold_ms
-      : 0;
-  const holdProgress =
-    Number.isFinite(equilibriumHoldMsTarget) && equilibriumHoldMsTarget > 0
-      ? Math.min(1, Math.max(0, holdMs / equilibriumHoldMsTarget))
-      : 0;
-  const gateOpen = snapshot.equilibrium === true && gammaArtifactStatus === "pass";
-  const gateReasons: string[] = [];
-  if (gammaArtifactStatus === "fail") gateReasons.push("artifact gate failed");
-  if (gammaArtifactStatus === "unknown") gateReasons.push("artifact gate unknown");
-  if (snapshot.gamma_sync_z === undefined) {
-    gateReasons.push("gamma sync z missing");
-  } else if (snapshot.gamma_sync_z < equilibriumRStar) {
-    gateReasons.push("gamma sync below R*");
-  }
-  if (snapshot.phase_dispersion === undefined) {
-    gateReasons.push("dispersion missing");
-  } else if (snapshot.phase_dispersion > equilibriumDispersionMax) {
-    gateReasons.push("dispersion above D*");
-  }
-  if (holdMs < equilibriumHoldMsTarget) gateReasons.push("hold below T_hold");
-  const gateSummary = gateOpen
-    ? `Gate open: stable and clean for ${formatMs(holdMs)}.`
-    : `Gate closed: ${gateReasons.length ? gateReasons.join(", ") : "waiting on telemetry"}.`;
-  const gateSummaryTone = gateOpen ? "text-emerald-200" : "text-amber-200";
-
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -177,26 +135,7 @@ const SnapshotView = ({
         ) : (
           <div className="mt-1 text-[11px] text-slate-400">None reported.</div>
         )}
-        <div className="mt-3 rounded-md border border-white/10 bg-black/30 p-2">
-          <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">
-            Commit gate rationale
-          </div>
-          <div className={`mt-1 text-xs ${gateSummaryTone}`}>{gateSummary}</div>
-          <div className="mt-2">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>Hold progress</span>
-              <span>
-                {formatMs(holdMs)} / {formatMs(equilibriumHoldMsTarget)}
-              </span>
-            </div>
-            <div className="mt-1 h-2 rounded-full bg-white/10">
-              <div
-                className="h-2 rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-300"
-                style={{ width: `${holdProgress * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        <CoherenceReadout value={diagnostic}/>
       </div>
 
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">

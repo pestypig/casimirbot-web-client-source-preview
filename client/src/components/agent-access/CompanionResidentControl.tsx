@@ -1,9 +1,14 @@
 import React from "react";
 import { z } from "zod";
-import { companionResidentChestPlanSchema } from "@shared/helix-setup-contract-intent";
-import { toast } from "@/hooks/use-toast";
+import { companionTacticalView } from "@shared/helix-companion-tactics";
+import { companionResidentChestPlanSchema, companionResidentGuardPlanSchema,
+  companionResidentStorageSearchSchema } from "@shared/helix-setup-contract-intent";
+import { companionResidentChestDecisionSchema, companionResidentChestProgressSchema, companionResidentResponsesRouteDecisionSchema } from
+  "@shared/helix-companion-resident-chest-decision";
+import type { CodexMirrorTurn } from "@shared/helix-codex-conversation-mirror";
+import { CompanionResponsesRoutePostcard, CompanionTacticalPostcard, PreviewDecision } from "../workstation/window-preview/SpikeTransferEvidence";
 
-const residentProfile = z.enum(["movement", "material_handoff", "construction", "chest_transfer"]);
+const residentProfile = z.enum(["movement", "material_handoff", "construction", "chest_transfer", "guard"]);
 const taskSchema = z.object({
   id: z.string(), objective: z.string(),
   profile: residentProfile,
@@ -13,16 +18,27 @@ const taskSchema = z.object({
   clarification: z.object({ question: z.string(),
     task_revision: z.number().int().positive() }).nullable(),
 }).passthrough();
-const chestSteps = ["approach_source", "withdraw", "approach_destination", "deposit"] as const;
 const chestStepLabels = {
-  approach_source: { name: "Walk to A", working: "Walking to Chest A", done: "Reached Chest A",
-    choice: "walk to Chest A" },
-  withdraw: { name: "Pick up", working: "Picking up items", done: "Picked up items from Chest A",
-    choice: "pick up items from Chest A" },
-  approach_destination: { name: "Walk to B", working: "Carrying items to Chest B", done: "Reached Chest B",
-    choice: "carry items to Chest B" },
-  deposit: { name: "Deposit", working: "Depositing items", done: "Deposit confirmed",
-    choice: "deposit items in Chest B" },
+  approach_source: { working: "Walking to Chest A", done: "Reached Chest A" },
+  withdraw: { working: "Picking up items", done: "Picked up items from Chest A" },
+  approach_destination: { working: "Carrying items to Chest B", done: "Reached Chest B" },
+  deposit: { working: "Depositing items", done: "Deposit confirmed" },
+  detour_source: { working: "Taking a detour to Chest A", done: "Source detour cleared" },
+  detour_destination: { working: "Taking a detour to Chest B", done: "Destination detour cleared" },
+};
+
+const chestEvidenceMessages: Readonly<Record<string, string>> = {
+  resident_task_association_not_current: "Reconnect this exact Codex chat in Agent Access, then retry the transfer.",
+  resident_task_association_review_not_current: "Open the current setup review for this Codex chat.",
+  resident_actor_owner_not_safe: "The reviewed Minecraft player needs to be alive and out of Spectator mode in a loaded area.",
+  resident_actor_session_facts_changed: "Spike’s actor or world changed. Recheck the selected world and companion in Agent Access.",
+  resident_actor_heartbeat_stale: "Waiting for a fresh update from Spike in the reviewed Minecraft world.",
+  resident_source_binding_missing: "Reconnect the reviewed Fabric source in Agent Access.",
+  resident_source_binding_pending: "Waiting for Minecraft to connect the reviewed Fabric source.",
+  resident_source_epoch_not_current: "Waiting for fresh data from the reviewed Fabric source.",
+  companion_source_observation_stale: "Waiting for fresh data from the reviewed Fabric source.",
+  resident_responses_player_release_required: "Review permission to share Minecraft player observations with Responses.",
+  resident_approach_outside_review: "The requested approach is outside the approved chest plan. Review the chest approach in Agent Access.",
 };
 
 const residentSchema = z.object({
@@ -31,15 +47,49 @@ const residentSchema = z.object({
   capabilities: z.array(z.string()), expires_at: z.string(),
   available_profiles: z.array(residentProfile).optional(),
   chest_transfer: companionResidentChestPlanSchema.optional(),
-  chest_transfer_progress: z.array(z.object({
-    step: z.enum(chestSteps), state: z.enum(["pending", "in_progress", "confirmed", "unconfirmed", "skipped"]),
-  })).max(chestSteps.length).optional(),
-  chest_responses_choice: z.enum(chestSteps).optional(),
+  storage_search: companionResidentStorageSearchSchema.optional(),
+  storage_play: z.object({
+    thread_id: z.string().uuid().optional(),
+    current_request: z.object({ id: z.string().uuid(), text: z.string().min(1).max(240),
+      sort_item: z.string().min(1).max(128).nullable().optional() }).optional(),
+    status: z.enum(["ready", "queued", "planning", "search_ready", "sort_ready", "sort_held", "needs_input"]),
+    question: z.string().max(240).optional(),
+    choosing_batch: z.boolean().optional(),
+    sort_batch: z.object({ item: z.string(), count: z.number().int().min(1).max(64),
+      source: z.string(), destination: z.string(), pickup_verified: z.boolean() }).optional(),
+    waiting_for_codex: z.boolean().optional(),
+    reporting_result: z.boolean().optional(),
+    moved: z.number().int().nonnegative().optional(),
+    latest_chat_reply: z.string().min(1).max(240).optional(),
+    latest_verified_result: z.object({ text: z.string().min(1).max(8_192), posted_to_codex: z.boolean(),
+      approach_summary: z.string().max(140).optional() }).optional(),
+    turns_left: z.number().int().nonnegative(),
+  }).nullable().optional(),
+  storage_pending_deposit: z.object({
+    item: z.string(), count: z.number().int().min(1).max(64),
+    source: z.string(), destination: z.string(),
+  }).optional(),
+  guard: companionResidentGuardPlanSchema.optional(),
+  repair_stage: z.enum(["pickup", "place", "verified", "unconfirmed"]).optional(),
+  chest_transfer_progress: companionResidentChestProgressSchema.optional(),
+  chest_decision: companionResidentChestDecisionSchema.optional().catch(undefined),
+  tactical_decision: companionTacticalView.optional().catch(undefined),
+  chest_responses_route: companionResidentResponsesRouteDecisionSchema.optional(),
+  guard_post_status: z.enum(["pending", "lease_active"]).optional(),
+  native_defense_activity: z.enum(["defending", "returning_to_post", "guarding"]).optional(),
+  reflection: z.object({
+    priority: z.enum(["stop", "protect", "preserve_items", "recover", "work", "ask", "standby"]),
+    reason: z.string().max(160),
+    suggested_next: z.enum(["none", "wait_for_local_defense", "reconcile", "reobserve", "ask_owner", "continue"]),
+    evidence: z.enum(["session_state", "native_defense", "custody_receipt", "measured_obstruction", "reviewed_request"]),
+    principles: z.array(z.string()),
+  }).optional(),
   chest_responses_pending: z.boolean().optional(),
   chest_transfer_result: z.object({ item: z.string(), count: z.number(),
     sourceBefore: z.number(), sourceAfter: z.number(),
     destinationBefore: z.number(), destinationAfter: z.number() }).optional(),
   hold_reason: z.string().nullable(), active_task: taskSchema.nullable(),
+  native_stop_confirmed_at: z.string().datetime({ offset: true }).optional(),
   completion_available: z.boolean().optional(),
   direct_follow_available: z.boolean().optional(),
   follow_distance_blocks: z.number().finite().nonnegative().optional(),
@@ -58,16 +108,150 @@ const residentSchema = z.object({
 }).passthrough();
 type Resident = z.infer<typeof residentSchema>;
 
+function storagePlayStatus(play: Resident["storage_play"]): string {
+  if (!play) return "Waiting for Spike to connect";
+  if (play.reporting_result) return "Posting the verified result to Codex";
+  if (play.status === "search_ready") return "Checking storage";
+  if (play.status === "sort_held") return "Sorting paused · Check Spike";
+  if (play.waiting_for_codex) return "Waiting for the Codex play chat to reconnect";
+  if (play.choosing_batch) return "Responses is choosing the next batch";
+  if (play.status === "sort_ready") return play.moved ? `Sorting · ${play.moved} items moved` : "Sorting storage";
+  if (play.status === "needs_input") return "Waiting for your answer";
+  if (play.status !== "ready") return "Waiting for Codex";
+  return play.turns_left > 0 ? "Ready for instructions" : "Codex turn allowance used";
+}
+
+function storagePreviewDetail(play: Resident["storage_play"]) {
+  const batch = play?.sort_batch;
+  if (batch) {
+    const item = batch.item.replace(/^minecraft:/u, "").replaceAll("_", " ");
+    const from = batch.source.replaceAll("-", " ");
+    const to = batch.destination.replaceAll("-", " ");
+    return batch.pickup_verified
+      ? `Picked up ${batch.count} ${item} · Next deposit: ${to}`
+      : `Next pickup: ${batch.count} ${item} from ${from} → ${to}`;
+  }
+  if (play?.status === "ready") return play.latest_chat_reply
+    ? `Spike replied · ${play.latest_chat_reply}`
+    : play.latest_verified_result?.text.split("\n", 1)[0];
+}
+
+function PendingStorageDeposit({ deposit }: { deposit?: Resident["storage_pending_deposit"] }) {
+  if (!deposit) return null;
+  const item = deposit.item.replace(/^minecraft:/u, "").replaceAll("_", " ");
+  return <p className="mt-1 text-xs text-amber-200">
+    Pickup verified · {deposit.count} {item} from {deposit.source.replaceAll("-", " ")}.
+    {" "}Deposit to {deposit.destination.replaceAll("-", " ")} is unconfirmed.
+  </p>;
+}
+
+const playChatResultPrefix = "Spike's verified Minecraft result\n\n";
+
+function playChatLines(turn: CodexMirrorTurn) {
+  if (turn.user.startsWith(playChatResultPrefix))
+    return { label: "Fabric result", text: turn.user.slice(playChatResultPrefix.length), answer: null };
+  let text = turn.user;
+  if (text.startsWith("This is Spike's Minecraft play chat.")) {
+    try {
+      const request = JSON.parse(text.split("\n").at(-1) ?? "");
+      text = typeof request?.ownerRequest === "string" ? request.ownerRequest : "Storage request";
+    } catch { text = "Storage request"; }
+  }
+  let answer = turn.assistant;
+  if (answer) {
+    try {
+      const decision = JSON.parse(answer);
+      if (typeof decision?.message === "string") answer = decision.message;
+      if (decision?.kind === "clarify" && typeof decision.question === "string") answer = decision.question;
+      if (decision?.kind === "find" && typeof decision.item === "string") answer = `Find ${decision.item}`;
+      if (decision?.kind === "sort") answer = typeof decision.item === "string"
+        ? `Sort ${decision.item}` : "Sort using the reviewed chest rules";
+    } catch { /* Stored Codex messages can also be plain text. */ }
+  }
+  return { label: "Request", text, answer };
+}
+
+function SpikePlayChat({ requestId, sessionId, preview, result, currentRequest }: {
+  requestId: string; sessionId: string; preview: boolean;
+  result?: NonNullable<Resident["storage_play"]>["latest_verified_result"];
+  currentRequest?: NonNullable<Resident["storage_play"]>["current_request"];
+}) {
+  const read = window.casimirDesktop?.readCodexPlayChat;
+  const [expanded, setExpanded] = React.useState(false);
+  const [turns, setTurns] = React.useState<CodexMirrorTurn[]>([]);
+  const [unavailable, setUnavailable] = React.useState(false);
+  const currentRequestId = currentRequest?.id;
+  React.useEffect(() => {
+    if (currentRequestId) setExpanded(true);
+  }, [currentRequestId]);
+  React.useEffect(() => {
+    if (!expanded || !read || currentRequestId) return;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const recent = await read!(requestId, sessionId);
+        if (!closed) { setTurns(recent); setUnavailable(false); }
+      } catch {
+        if (!closed) { setTurns([]); setUnavailable(true); }
+      } finally {
+        if (!closed) timer = setTimeout(poll, 3_000);
+      }
+    }
+    void poll();
+    return () => { closed = true; clearTimeout(timer); };
+  }, [expanded, read, requestId, sessionId, currentRequestId]);
+  if (!read && !result && !currentRequest) return null;
+  const visibleTurns = turns.slice(preview ? -1 : -3);
+  const visibleResult = !currentRequest && result && (preview || !result.posted_to_codex ||
+    !visibleTurns.some(turn => turn.user === playChatResultPrefix + result.text)) ? result.text : undefined;
+  const sortItem = currentRequest?.sort_item?.replace(/^minecraft:/u, "").replaceAll("_", " ");
+  return <div className="mt-2 min-w-0 text-xs text-slate-200">
+    <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.play-chat" data-helix-interaction-kind="navigate" data-helix-authority-state="client_local" type="button" aria-expanded={expanded} className="underline" onClick={() => {
+      setTurns([]); setUnavailable(false); setExpanded(!expanded);
+    }}>{expanded ? "Hide Spike’s play chat" : "Show Spike’s play chat"}</button>
+    {expanded ? <div aria-label="Spike’s Codex play chat" className="mt-1 space-y-1 break-words">
+      {currentRequest ? <div className="rounded bg-slate-800 px-2 py-1">
+        <p className="line-clamp-2" title={currentRequest.text}><b>Request</b>{" · "}{currentRequest.text}</p>
+        {currentRequest.sort_item !== undefined && <p className="line-clamp-2">
+          <b>Codex plan</b>{" · "}{sortItem ? `Sort ${sortItem}` : "Sort using the reviewed chest rules"}
+        </p>}
+      </div> : unavailable && !visibleResult ? <p role="status">Play chat history is unavailable.</p> :
+        !visibleTurns.length && !visibleResult ? <p role="status">Waiting for play chat messages.</p> :
+        (preview && visibleResult ? [] : visibleTurns).map(turn => {
+          const { label, text, answer } = playChatLines(turn);
+          return <div key={turn.id} className="rounded bg-slate-800 px-2 py-1">
+            {text ? <p className={preview ? "line-clamp-2" : undefined}><b>{label}</b>{" · "}{text}</p> : null}
+            {answer ? <p className={preview ? "line-clamp-2" : undefined}><b>Codex</b>{" · "}{answer}</p> : null}
+          </div>;
+        })}
+      {visibleResult ? <div className="rounded bg-slate-800 px-2 py-1">
+        <p className={preview ? "line-clamp-2" : "whitespace-pre-line"}>
+          <b>Fabric result</b>{" · "}{visibleResult}
+        </p>
+      </div> : null}
+      {!currentRequest && result?.approach_summary && <p className="text-slate-300">{result.approach_summary}</p>}
+    </div> : null}
+  </div>;
+}
+
+const preparationStatus = z.object({ ok:z.literal(true), companion_preparation:z.enum([
+  "resident_preparation_waiting", "resident_preparation_checking", "resident_preparation_stopped",
+  "resident_preparation_room_unavailable",
+]) });
+
 /** Owner-facing task controls. Stop has its own request lane and invalidates
  * late ordinary responses, so a busy model or UI request cannot hide it. */
 export function CompanionResidentControl({ requestId, reviewRevision, profileRef, preview = false,
-  announceProgress = false }: {
-  requestId: string; reviewRevision: string; profileRef?: string; preview?: boolean; announceProgress?: boolean;
+  previewDefense = false }: {
+  requestId: string; reviewRevision: string; profileRef?: string; preview?: boolean; previewDefense?: boolean;
 }) {
+  const previewPolling = preview || previewDefense;
   const base = `/api/desktop/setup-contract/requests/${
     encodeURIComponent(requestId)}/companion/resident`;
   const [resident, setResident] = React.useState<Resident | null>(null);
   const [readUnavailable, setReadUnavailable] = React.useState(false);
+  const [preparation, setPreparation] = React.useState<z.infer<typeof preparationStatus>["companion_preparation"] | null>(null);
   const [objective, setObjective] = React.useState("");
   const [profile, setProfile] = React.useState<
     "movement" | "material_handoff" | "construction">("movement");
@@ -93,16 +277,26 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
     const body: unknown = await response.json().catch(() => null);
     if (signal?.aborted || version !== lastRead.current ||
         epoch !== stopEpoch.current || stopPending.current) return;
+    const cold = preparationStatus.safeParse(body);
+    if (response.ok && cold.success) {
+      setPreparation(cold.data.companion_preparation);
+      setResident(null);
+      setReadUnavailable(false);
+      return;
+    }
+    setPreparation(null);
     const parsed = z.object({ ok: z.literal(true),
       companion_resident: residentSchema }).passthrough().safeParse(body);
-    if (!response.ok || !parsed.success)
+    if (!response.ok || !parsed.success) {
+      if (previewPolling && response.status !== 429 && !(response.status >= 500)) setResident(null);
       throw new Error(response.status === 404
         ? "The companion controller is not connected in this EXE."
         : "The companion status could not be read.");
+    }
     setResident(parsed.data.companion_resident);
     setReadUnavailable(false);
     return parsed.data.companion_resident;
-  }, [base]);
+  }, [base, previewPolling]);
   React.useEffect(() => {
     const lifetime = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -113,17 +307,17 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
       } catch (error) {
         if (!lifetime.signal.aborted && epoch === stopEpoch.current && !stopPending.current) {
           setReadUnavailable(true);
-          if (!preview) setMessage(error instanceof Error ? error.message :
+          if (!previewPolling) setMessage(error instanceof Error ? error.message :
             "The companion status could not be read.");
         }
       } finally {
-        if (preview && !lifetime.signal.aborted) timer = setTimeout(poll, 1_000);
+        if (previewPolling && !lifetime.signal.aborted) timer = setTimeout(poll, 1_000);
       }
     }
     void poll();
-    const interval = preview ? undefined : window.setInterval(poll, 3_000);
+    const interval = previewPolling ? undefined : window.setInterval(poll, 3_000);
     return () => { lifetime.abort(); clearTimeout(timer); window.clearInterval(interval); };
-  }, [preview, read]);
+  }, [previewPolling, read]);
 
   const post = async (path: string, payload: unknown,
     operation: string, stop = false) => {
@@ -138,10 +332,23 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
         body: JSON.stringify(payload),
       });
       const body: unknown = await response.json().catch(() => null);
+      const cold = preparationStatus.safeParse(body);
+      if (stop && response.ok && cold.success && cold.data.companion_preparation === "resident_preparation_stopped") {
+        if (epoch !== stopEpoch.current) return;
+        lastRead.current++;
+        setResident(null);
+        setMessage(null);
+        setPreparation(cold.data.companion_preparation);
+        return;
+      }
       const parsed = z.object({ ok: z.literal(true),
         companion_resident: residentSchema }).passthrough().safeParse(body);
-      if (!response.ok || !parsed.success)
-        throw new Error(`Companion ${operation} was not confirmed.`);
+      if (!response.ok || !parsed.success) {
+        const failure = z.object({ error: z.string() }).safeParse(body);
+        const detail = failure.success && Object.hasOwn(chestEvidenceMessages, failure.data.error)
+          ? chestEvidenceMessages[failure.data.error] : undefined;
+        throw new Error(detail ?? `Companion ${operation} was not confirmed.`);
+      }
       if (epoch !== stopEpoch.current) return;
       lastRead.current++;
       setResident(parsed.data.companion_resident);
@@ -237,6 +444,8 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
         ? result.data.native_install : result.data.actor_prepare)) {
         const denial = z.object({ error: z.string().regex(
           /^(?:(?:resident_(?:actor|source|desktop|session|handoff|install)|room_(?:connection|owner|source))_[a-z_]+|companion_source_observation_stale|companion_resident_(?:native_unavailable|review_changed|actor_prepare_not_staged|native_install_prepare_unconfirmed|native_install_not_staged))$/u) }).safeParse(body);
+        if (denial.success && denial.data.error === "room_source_hosted_preflight_unavailable")
+          throw new Error("The hosted room check failed. Check the selected room and world source before retrying.");
         if (denial.success)
           throw new Error(`Companion ${install ? "connection" : "preparation"} held: ${denial.data.error}.`);
         throw new Error(install
@@ -260,6 +469,23 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
   const chestPlan = resident?.chest_transfer;
   const stopButton = <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.stop-now" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" className="rounded border border-rose-300/60 px-3 py-1 text-rose-100"
         onClick={() => void post("/stop", {}, "Stop", true)}>Stop now</button>;
+  const prepareButton = <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.prepare-companion-in-minecraft" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button"
+    disabled={busy || preparation === "resident_preparation_checking"} onClick={() => void prepareActor(false)}
+    className="rounded border border-white/30 px-3 py-1 disabled:opacity-50">Prepare companion in Minecraft</button>;
+  if (preparation && !readUnavailable) {
+    const ended = preparation === "resident_preparation_stopped";
+    return <section aria-label="Companion tasks" className="flex min-w-0 items-center gap-2 overflow-hidden text-xs">
+      <div className="min-w-0 flex-1">
+        <p role="status" className="line-clamp-2">{ended ? "Stopped before Spike was prepared." :
+          preparation === "resident_preparation_checking" ? "Checking the room before connecting Spike…" :
+          preparation === "resident_preparation_room_unavailable" ? "Check the room and world source, then retry Spike’s setup." :
+          "Spike is waiting for the room check."}</p>
+        {preparation === "resident_preparation_waiting" && message && <p className="line-clamp-2">{message}</p>}
+      </div>
+      {!ended && !previewPolling && prepareButton}
+      {!ended && stopButton}
+    </section>;
+  }
   const runChestTransfer = active && chestPlan && !task ?
         <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.run-chest-transfer"
           data-helix-interaction-kind="human_only" data-helix-authority-state="client_local"
@@ -269,8 +495,18 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
             profile: "chest_transfer" }, "task start")}
           className="mt-3 rounded border border-cyan-300/40 px-3 py-1 disabled:opacity-50">
           Run reviewed chest transfer</button> : null;
+  const guardObjective = resident?.guard?.repair ? "Patch the gap and guard the doorway" : "Guard the doorway";
+  const runGuard = active && resident.guard && (!task || (task.status === "cancelled" && !resident.guard.repair)) ?
+    <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.run-guard"
+      data-helix-interaction-kind="human_only" data-helix-authority-state="client_local"
+      type="button" disabled={busy} onClick={() => void post("/task", {
+        expected_revision: reviewRevision, expected_session_id: resident.session_id,
+        task_id: `task:${crypto.randomUUID()}`, objective: guardObjective, profile: "guard",
+      }, "task start")}
+      className="rounded border border-cyan-300/40 px-3 py-1 disabled:opacity-50">
+      {guardObjective}</button> : null;
   const inspectSpike = profileRef && active && !task && chestPlan && window.casimirDesktop?.privateSpikePlan ?
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.review-subscriber-plan" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={async () => {
       const epoch = stopEpoch.current;
       setBusy(true);
       try {
@@ -311,7 +547,7 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
       finally { setBusy(false); }
     }}>Review and run Spike’s subscription job</button> : null;
   const executionControls = <>
-        {resident?.status === "paused" ? <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.resume" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button"
+        {resident?.status === "paused" && !resident.storage_search ? <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.resume" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button"
           disabled={busy} onClick={() => void post("/resume", {}, "resume")}
           className="rounded border border-white/30 px-3 py-1 disabled:opacity-50">
           Resume</button> : null}
@@ -324,10 +560,15 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
           className="rounded border border-white/30 px-3 py-1 disabled:opacity-50">
           Cancel task</button> : null}
   </>;
-  if (preview) return <PreviewChestTransfer resident={resident} unavailable={readUnavailable}
-    announceProgress={announceProgress} message={message}>
-    {runChestTransfer}{executionControls}{stopButton}
-  </PreviewChestTransfer>;
+  const storagePlay = resident?.storage_play;
+  const currentRequest = preview ? storagePlay?.current_request : undefined;
+  const playChat = resident && storagePlay && (storagePlay.thread_id || currentRequest) && !stopped &&
+    (preview ? Date.parse(resident.expires_at) > Date.now() : !readUnavailable)
+    ? <SpikePlayChat key={resident.session_id} requestId={requestId} sessionId={resident.session_id}
+        preview={preview} result={storagePlay.latest_verified_result} currentRequest={currentRequest} /> : null;
+  if (preview || (previewDefense && resident?.native_defense_activity === "defending")) return <PreviewResidentJob resident={resident} unavailable={readUnavailable} message={message} playChat={playChat}>
+    {!readUnavailable && <>{runChestTransfer}{runGuard}{executionControls}</>}{stopButton}
+  </PreviewResidentJob>;
   return <section className="mt-3 rounded border border-cyan-300/30 p-3"
     aria-label="Companion tasks">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -341,19 +582,29 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
     </p>
     {resident ? <>
       <p className="mt-1 text-xs text-slate-300">Selected: {resident.capabilities.join(", ")}.</p>
+      {resident.storage_search && !stopped ? <div className="mt-2 text-sm" role="status">
+        <p>{storagePlayStatus(resident.storage_play)}</p>
+        {resident.storage_play?.question ? <p>{resident.storage_play.question}</p> : null}
+        <p className="mt-1 text-xs text-slate-300">Use <code>/spike find iron ingots</code> in Minecraft.</p>
+        {resident.storage_search.sort ? <p className="mt-1 text-xs text-slate-300">
+          Use <code>/spike sort</code> to apply the reviewed chest rules.
+        </p> : null}
+        {resident.storage_play ? <p className="mt-1 text-xs text-slate-300">
+          {resident.storage_play.turns_left} Codex turns remaining.
+        </p> : null}
+        {playChat}
+      </div> : null}
       {chestPlan && !resident.chest_transfer_result ? <p className="mt-1 text-sm">
         Move {chestPlan.count} {chestPlan.item} from Chest A to Chest B.
         {" "}Reviewed counts are {chestPlan.source_before} and {chestPlan.destination_before}.
       </p> : null}
-      {resident.hold_reason ? <p className="mt-1 text-xs text-amber-200">
+      {!readUnavailable && <PendingStorageDeposit deposit={resident.storage_pending_deposit} />}
+      {resident.hold_reason && (!resident.storage_search || stopped) ? <p className="mt-1 text-xs text-amber-200">
         {stopped && resident.hold_reason === "owner_stop"
-          ? "Stopped by owner."
+          ? (resident.native_stop_confirmed_at ? "Stopped in Minecraft." : "Stopped by owner.")
           : `Waiting: ${resident.hold_reason}`}</p> : null}
       {!stopped ? <div className="mt-2 flex flex-wrap gap-2">
-        <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.prepare-companion-in-minecraft" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" disabled={busy}
-          onClick={() => void prepareActor(false)}
-          className="rounded border border-white/30 px-3 py-1 disabled:opacity-50">
-          Prepare companion in Minecraft</button>
+        {prepareButton}
         <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.connect-prepared-companion" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" type="button" disabled={busy}
           onClick={() => void prepareActor(true)}
           className="rounded border border-white/30 px-3 py-1 disabled:opacity-50">
@@ -446,8 +697,8 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
               className="mt-1 rounded border border-white/30 px-3 py-1 disabled:opacity-50">
               Check next area</button> : null}
         </div> : null}
-      {inspectSpike}{runChestTransfer}
-      {active && !resident.chest_transfer && (!task || ["completed", "cancelled"].includes(task.status)) ?
+      {inspectSpike}{runChestTransfer}{runGuard}
+      {active && !resident.chest_transfer && !resident.guard && (!task || ["completed", "cancelled"].includes(task.status)) ?
         <div className="mt-3 space-y-2">
           {resident.direct_follow_available ?
             <button data-helix-control-id="workstation.panel.agent-access.companion-resident-control.follow"
@@ -488,75 +739,126 @@ export function CompanionResidentControl({ requestId, reviewRevision, profileRef
   </section>;
 }
 
+const decisionActionLabels = {
+  approach_source: "Walk to Chest A", approach_destination: "Walk to Chest B",
+  detour_source: "Detour to Chest A", detour_destination: "Detour to Chest B",
+  withdraw: "Pick up", deposit: "Deposit", pause: "Pause", approach_guard: "Go to guard post",
+};
+
+function PreviewResidentDecision({ resident }: { resident: Resident }) {
+  if (resident.status === "stopped") return null;
+  const tactics = resident.tactical_decision;
+  if (tactics?.decision && resident.native_defense_activity === "defending")
+    return <CompanionTacticalPostcard tactics={tactics} />;
+  const menu = resident.chest_decision?.selected_by === "local_rules" ? undefined : resident.chest_decision;
+  const route = resident.chest_responses_route;
+  if (route && (!menu || menu.routes?.length === 2 ||
+      (route.expires_at_ms ?? 0) >= menu.expires_at_ms)) return <CompanionResponsesRoutePostcard route={route} />;
+  if (!menu) return null;
+  const selected = menu.status === "selected" && menu.selected && menu.actions.includes(menu.selected)
+    ? menu.selected : null;
+  const title = menu.status === "choosing" ? "Next action" :
+    selected ? "Responses chose " + decisionActionLabels[selected].toLowerCase() : "No action selected";
+  return <PreviewDecision key={menu.expires_at_ms} title={title} optionsLabel="Available actions"
+    expiresAt={menu.expires_at_ms} selected={selected}
+    options={menu.actions.map(action => ({ id: action, label: decisionActionLabels[action] }))} />;
+}
+
 /** Presents the actual reviewed task and its native effect receipts in the preview. */
-function PreviewChestTransfer({ resident, unavailable, announceProgress, message, children }: {
+function PreviewResidentJob({ resident, unavailable, message, playChat, children }: {
   resident: Resident | null;
   unavailable: boolean;
-  announceProgress: boolean;
   message: string | null;
+  playChat: React.ReactNode;
   children: React.ReactNode;
 }) {
   const plan = resident?.chest_transfer;
+  const guard = resident?.guard;
   const task = resident?.active_task;
-  const result = task?.status === "completed" ? resident?.chest_transfer_result : undefined;
-  const steps = chestSteps.map(step => ({ step, state:
+  const result = resident?.chest_transfer_result;
+  const storageDetail = unavailable || resident?.status === "stopped"
+    ? undefined : storagePreviewDetail(resident?.storage_play);
+  const holdReason = resident?.status === "paused" ? resident.hold_reason : null;
+  const holdDetail = !unavailable && holdReason && Object.hasOwn(chestEvidenceMessages, holdReason)
+    ? chestEvidenceMessages[holdReason] : undefined;
+  const approachSteps = [
+    resident?.chest_transfer_progress?.some(row => row.step === "detour_source") ? "detour_source" : "approach_source",
+    "withdraw",
+    resident?.chest_transfer_progress?.some(row => row.step === "detour_destination") ? "detour_destination" : "approach_destination",
+    "deposit",
+  ] as const;
+  const steps = approachSteps.map(step => ({ step, state:
     resident?.chest_transfer_progress?.find(row => row.step === step)?.state ?? "pending" }));
   const next = steps.find(row => row.state === "in_progress") ??
     steps.find(row => row.state === "unconfirmed");
   const last = steps.findLast(row => row.state === "confirmed");
-  const choice = resident?.chest_responses_choice;
   const item = plan?.item.replace(/^minecraft:/u, "").replaceAll("_", " ");
   let status = "Connecting to Spike";
-  if (unavailable) status = "Companion status unavailable";
-  else if (resident?.status === "stopped") status = "Stopped";
-  else if (task?.status === "cancelled") status = "Transfer cancelled";
+  if (unavailable) status = playChat ? "Reconnecting · Last confirmed play chat" : "Companion status unavailable";
+  else if (resident?.status === "stopped")
+    status = resident.native_stop_confirmed_at ? "Stopped in Minecraft" : "Stopped";
+  else if (resident?.native_defense_activity === "defending")
+    status = resident.chest_responses_pending ? "Defending while Responses is deciding" : "Defending";
+  else if (resident?.storage_search) status = storagePlayStatus(resident.storage_play);
+  else if (task?.status === "cancelled") status = guard ? "Guard duty cancelled" : "Transfer cancelled";
+  else if (resident?.status === "paused" || task?.status === "waiting") {
+    if (guard?.repair && task) {
+      status = resident.repair_stage === "unconfirmed" ? "Paused · Repair needs verification" : "Repair and guard paused";
+    } else {
+      status = task ? (guard || result && plan?.guard_post ? "Guard duty paused" : "Transfer paused") : "Preparing Spike";
+    }
+  }
+  else if (resident?.native_defense_activity === "returning_to_post") status = "Returning to the doorway";
+  else if (resident?.native_defense_activity === "guarding") status = "Guarding the doorway";
+  else if (resident?.guard_post_status === "lease_active") status = "Waiting for Minecraft to confirm guard duty";
+  else if (resident?.repair_stage === "pickup") status = "Collecting one cobblestone";
+  else if (resident?.repair_stage === "place") status = "Patching the gap";
+  else if (resident?.repair_stage === "unconfirmed") status = "Checking the repair in Minecraft";
+  else if (resident?.repair_stage === "verified") status = "Repair verified · Moving to the doorway";
+  else if (resident?.guard_post_status === "pending")
+    status = guard ? "Moving to guard post" : "Transfer verified · Moving to guard post";
   else if (result) status = "Verified · " + result.count + " " + item + " delivered";
-  else if (resident?.status === "paused" || task?.status === "waiting")
-    status = task ? "Transfer paused" : "Preparing Spike";
   else if (next?.state === "in_progress") status = chestStepLabels[next.step].working;
   else if (next?.state === "unconfirmed") status = "Checking the last action";
   else if (resident?.chest_responses_pending) status = "Responses is choosing the next action";
   else if (last) status = chestStepLabels[last.step].done;
-  else if (task) status = "Starting transfer";
-  else if (resident) status = "Ready for the transfer";
+  else if (task) status = guard ? "Starting guard duty" : "Starting transfer";
+  else if (resident) status = guard ? "Ready to guard" : "Ready for the transfer";
 
-  const previous = React.useRef<{ sessionId: string; status: string } | null>(null);
-  React.useEffect(() => {
-    const lastSeen = previous.current;
-    const sessionId = resident?.session_id;
-    previous.current = sessionId ? { sessionId, status } : null;
-    if (announceProgress && task && sessionId && lastSeen?.sessionId === sessionId &&
-        lastSeen.status !== status) toast({ title: "Spike", description: status, duration: 4_000 });
-  }, [announceProgress, resident?.session_id, status, task]);
-
-  return <section aria-label="Companion tasks" className="mt-2 rounded-lg border border-cyan-900 bg-slate-900 p-2">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 className="text-sm font-medium">Spike’s chest transfer</h3>
+  return <section aria-label="Companion tasks" className="window-preview-postcard min-w-0 rounded-lg border border-cyan-900 bg-slate-900">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="min-w-0">
+        <h3 className="text-sm font-medium">{resident?.storage_search ? "Spike’s play session" : guard?.repair ? "Spike’s repair and guard job" : guard ? "Spike’s doorway guard" :
+          plan?.guard_post ? "Spike’s transfer and guard job" : plan ? "Spike’s chest transfer" : "Spike’s companion session"}</h3>
         <p className="text-xs text-cyan-100" role="status">{status}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">{children}</div>
     </div>
-    {task && <ol aria-label="Transfer progress" className="mt-2 flex flex-wrap gap-1 text-xs">
-      {steps.map(({ step, state }) => <li key={step} data-state={state}
-        aria-current={state === "in_progress" ? "step" : undefined}
-        className={state === "confirmed" ? "rounded bg-emerald-950 px-2 py-1 text-emerald-200"
-          : state === "in_progress" ? "rounded bg-cyan-950 px-2 py-1 text-cyan-100"
-            : "rounded bg-slate-800 px-2 py-1 text-slate-300"}>
-        {chestStepLabels[step].name}{state === "confirmed" ? " ✓" : state === "skipped" ? " · Already in reach" : ""}
-      </li>)}
-    </ol>}
-    {choice && <p className="mt-1 text-xs text-cyan-100">
-      Responses chose to {chestStepLabels[choice].choice}.
-      {last && ` Minecraft confirmed “${chestStepLabels[last.step].done}.”`}
+    {storageDetail && <p className="mt-1 truncate text-xs text-slate-300" title={storageDetail}>{storageDetail}</p>}
+    {holdDetail && <p className="mt-1 text-xs text-amber-200">{holdDetail}</p>}
+    {!unavailable && resident?.reflection && <p className="mt-1 truncate text-xs text-cyan-200"
+      title={resident.reflection.reason} aria-label="Spike current priority">
+      Focus · {resident.reflection.reason}
     </p>}
+    {!unavailable && resident && <PreviewResidentDecision resident={resident} />}
+    {!unavailable && <PendingStorageDeposit deposit={resident?.storage_pending_deposit} />}
     {result ? <p className="mt-1 text-xs text-emerald-200">
       Chest A {result.sourceBefore} → {result.sourceAfter} · Chest B {result.destinationBefore} → {result.destinationAfter}
     </p> : plan && <p className="mt-1 text-xs text-slate-300">
       {plan.count} {item} · Reviewed counts: Chest A {plan.source_before} · Chest B {plan.destination_before}
     </p>}
-    {task && status === "Transfer paused" && resident?.hold_reason &&
-      <p className="mt-1 break-words text-xs text-amber-200">{resident.hold_reason}</p>}
+    {guard && <p className="mt-1 text-xs text-slate-300">
+      Post ({guard.position.x}, {guard.position.y}, {guard.position.z}) · {guard.radius}-block radius
+    </p>}
+    {playChat}
+    {task && resident?.status === "paused" && resident.hold_reason &&
+      <p className="mt-1 break-words text-xs text-amber-200">
+        {guard && resident.hold_reason === "resident_guard_post_unconfirmed"
+          ? "Minecraft could not confirm arrival at the guard post."
+          : guard && resident.hold_reason === "resident_guard_detour_unconfirmed"
+          ? "Minecraft could not confirm arrival at the reviewed detour."
+          : "Open Agent Access for details."}
+      </p>}
     {message && <p role="status" className="mt-1 text-xs text-slate-300">{message}</p>}
   </section>;
 }

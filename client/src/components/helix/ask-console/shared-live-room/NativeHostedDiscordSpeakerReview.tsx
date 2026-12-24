@@ -106,7 +106,7 @@ function NativeHostedDiscordSpeakerReviewSession({ roomId, isOwner, control: uns
     <p className="font-semibold text-cyan-100">Discord speaker identity</p>
     <p className="mt-1 text-slate-400">A consenting room member claims their Discord account in the bound text channel. Review that claim here before the account is attributed to a room seat.</p>
     <button data-helix-control-id="helix.ask.shared_live_room.native-hosted-discord-speaker-review.check-speaker-claims" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={() => void refresh()}
-      data-helix-interaction-kind="read">Check speaker claims</button>
+      data-helix-interaction-kind="observe">Check speaker claims</button>
     {invitations.length ? <div className="mt-2 flex flex-wrap items-center gap-2">
       <label htmlFor={`native-speaker-invitation-${roomId}`}>Armed invitation</label>
       <select data-helix-control-id="helix.ask.shared_live_room.native-hosted-discord-speaker-review.select" data-helix-interaction-kind="configure" data-helix-authority-state="blocked_pending_contract" id={`native-speaker-invitation-${roomId}`} value={selectedInvitation}

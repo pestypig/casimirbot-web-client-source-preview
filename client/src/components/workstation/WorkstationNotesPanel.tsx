@@ -1,3 +1,4 @@
+import {plainTextToDocumentHtml} from "@shared/workstation-note-text";
 import React from "react";
 import {
   AlignCenter,
@@ -70,26 +71,6 @@ const RICH_NOTE_ALLOWED_STYLES = new Set([
 ]);
 
 const isLikelyRichDocument = (value: string): boolean => /<\/?[a-z][\s\S]*>/i.test(value);
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
-const plainTextToDocumentHtml = (value: string): string => {
-  const blocks = value.split(/\n{2,}/);
-  return blocks
-    .map((block) => {
-      const trimmed = block.trim();
-      if (!trimmed) return "";
-      return `<p>${escapeHtml(trimmed).replace(/\n/g, "<br>")}</p>`;
-    })
-    .filter(Boolean)
-    .join("");
-};
 
 const sanitizeRichNoteHtml = (html: string): string => {
   if (typeof window === "undefined") {

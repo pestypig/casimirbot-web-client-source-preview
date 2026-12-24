@@ -509,7 +509,7 @@ function SectionTitle({ icon: Icon, title, subtitle }: SectionTitleProps) {
 }
 
 type OrbitalIsoSurfaceProps = {
-  electron: ElectronState | null;
+  electron: Pick<ElectronState, "structureModel" | "toroidal"> & { orbital: { l: number } } | null;
   cloud: AtomicOrbitalCloud | null;
   simTime: number;
 };
@@ -521,7 +521,7 @@ type ProjectedOrbitalPoint = {
   weight: number;
 };
 
-function OrbitalIsoSurface({ electron, cloud, simTime }: OrbitalIsoSurfaceProps) {
+export function OrbitalIsoSurface({ electron, cloud, simTime }: OrbitalIsoSurfaceProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;

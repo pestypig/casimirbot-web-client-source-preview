@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React from "react";
 import { useAgiChatStore } from "@/store/useAgiChatStore";
 import { useHelixStartSettings } from "@/hooks/useHelixStartSettings";
@@ -10,7 +11,12 @@ export default function TaskHistoryPanel() {
   const { userSettings } = useHelixStartSettings();
   const interfaceLanguage = getInterfaceLanguageOption(userSettings.interfaceLanguage);
   const { t } = useInterfaceText(interfaceLanguage.code);
-  const list = Object.values(sessions).sort((a, b) =>
+  const local=usePanelDraft("local_input");
+  const prepared=usePanelDraft("prepare_tasks");
+  const inPreview=!!prepared || local?.panel==="agi-task-history";
+  const search=prepared?.search.toLowerCase();
+  const [review,setReview]=React.useState<string>();
+  const list = Object.values(sessions).filter(s=>!search || (s.title??"").toLowerCase().includes(search)).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
   );
 
@@ -34,6 +40,10 @@ export default function TaskHistoryPanel() {
               <button data-helix-interaction-kind="configure" data-helix-authority-state="client_local" data-helix-control-id="workstation.panel.agi-task-history.task-history-panel.set-active-session-id-window-dispatch-event-new-custom-event-open-helix"
                 className="text-left"
                 onClick={() => {
+                  if(inPreview){
+                    setReview(id=>id===session.id?undefined:session.id);
+                    return;
+                  }
                   setActive(session.id);
                   window.dispatchEvent(
                     new CustomEvent("open-helix-panel", { detail: { id: "agi-essence-console" } })
@@ -56,6 +66,11 @@ export default function TaskHistoryPanel() {
                 {t("taskHistory.session.delete")}
               </button>
             </div>
+            {inPreview && review===session.id && <div className="mt-2 space-y-3 break-words text-sm">
+              {session.messages.filter(m=>m.role==="user" || m.role==="assistant").map(m=>
+                <div key={m.id}><strong>{m.role}</strong><p className="whitespace-pre-wrap">{m.content}</p></div>)}
+              {!session.messages.length && <p>No messages loaded on this device.</p>}
+            </div>}
           </div>
         ))}
       </div>

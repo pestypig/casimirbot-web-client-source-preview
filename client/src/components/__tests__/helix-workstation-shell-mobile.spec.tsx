@@ -3,6 +3,8 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {useWorkstationLayoutStore} from "@/store/useWorkstationLayoutStore";
+import {publishAgentChat} from "@/lib/workstation/subscriberPreviewSelection";
 import { HelixWorkstationShell } from "@/components/workstation/HelixWorkstationShell";
 import { createHelixWorkflowDemoCustomBinding } from "@/lib/helix/workflow-demos/workflow-demo-context";
 import { HELIX_ASK_CONTEXT_ID } from "@/lib/helix/voice-surface-contract";
@@ -95,6 +97,37 @@ describe("HelixWorkstationShell mobile navigation", () => {
     expect(
       screen.getByTestId("helix-mobile-surface-switch"),
     ).toHaveAttribute("data-target-surface", "ask");
+  });
+
+  it("makes room for preview evidence and respects an explicit layout choice",()=>{
+    const original=useWorkstationLayoutStore.getState();
+    original.openPanelInActiveGroup("project-window-preview");
+    const view={profile:"guide",conversation:chatId,title:"Snowy island",count:4,focus:vi.fn()};
+    let release=publishAgentChat({...view,preview:false});
+    try{
+      const {container}=render(<HelixWorkstationShell layoutVariant="desktop" onOpenPanel={vi.fn()}/>);
+      const grid=()=> (container.firstElementChild as HTMLElement).style.gridTemplateColumns;
+      const chatLayout=grid();
+      const choice=screen.getByLabelText("Chat and Window Preview layout");
+      act(()=>{release=publishAgentChat({...view,preview:true})});
+      expect(grid()).not.toBe(chatLayout);
+      fireEvent.change(choice,{target:{value:"chat"}});
+      expect(grid()).toBe(chatLayout);
+    }finally{act(()=>{release();useWorkstationLayoutStore.setState(original)})}
+  });
+
+  it("uses scoped Agent summaries without writing prompts into the shared session",()=>{
+    useAgiChatStore.getState().renameSession(chatId,"New chat");
+    const release=publishAgentChat({profile:"guide",conversation:chatId,title:"Snowy island",count:4,preview:false,focus:vi.fn()});
+    try{
+      render(<HelixWorkstationShell layoutVariant="desktop" onOpenPanel={vi.fn()}/>);
+      expect(screen.getByText("Snowy island")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button",{name:"Open Helix Ask chats"}));
+      expect(screen.getByText(/4 messages/i)).toBeInTheDocument();
+      expect(useAgiChatStore.getState().sessions[chatId]?.title).toBe("New chat");
+      act(()=>useAgiChatStore.getState().renameSession(chatId,"Manual title"));
+      expect(screen.queryByText("Snowy island")).toBeNull();
+    }finally{act(()=>release())}
   });
 
   it("renames a saved Helix Ask chat from the keyboard-accessible chat list", () => {

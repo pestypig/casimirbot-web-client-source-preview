@@ -1,4 +1,5 @@
 import type { HelixPlan, HelixPlanAction } from "@shared/helix-plan";
+import {mergePeaks,sanitizePeak,clamp,MAX_PEAKS} from "@shared/luma-peaks";
 import { useDriveSyncStore } from "@/store/useDriveSyncStore";
 
 export type PlanActionStatus = "applied" | "skipped" | "error";
@@ -35,8 +36,6 @@ interface ActionOutcome {
   state?: HelixExecutorState;
 }
 
-const MAX_PEAKS = 12;
-const PEAK_FREQ_TOLERANCE_HZ = 35;
 const EPS = 1e-4;
 const DEFAULT_STATE: HelixExecutorState = { rc: 0.25, T: 0.2, peaks: [] };
 
@@ -420,91 +419,6 @@ async function maybeConfirm(
   }
 
   return false;
-}
-
-function mergePeaks(base: Peak[], updates: Peak[], mode: "absolute" | "relative") {
-  if (mode === "absolute") {
-    const next = normalizePeaks(updates);
-    return {
-      peaks: next,
-      changed: !arraysEqual(base, next),
-    };
-  }
-
-  const next = normalizePeaks(base);
-  let changed = false;
-
-  for (const update of updates) {
-    const idx = next.findIndex((peak) => Math.abs(peak.f - update.f) <= PEAK_FREQ_TOLERANCE_HZ);
-    if (idx >= 0) {
-      if (!peaksEqual(next[idx], update)) {
-        next[idx] = update;
-        changed = true;
-      }
-    } else if (next.length < MAX_PEAKS) {
-      next.push(update);
-      changed = true;
-    } else {
-      const lowestIdx = next.reduce((acc, peak, index) => (peak.gain < next[acc].gain ? index : acc), 0);
-      if (update.gain > next[lowestIdx].gain + 1e-3) {
-        next[lowestIdx] = update;
-        changed = true;
-      }
-    }
-  }
-
-  next.sort((a, b) => a.f - b.f);
-  if (next.length > MAX_PEAKS) {
-    next.length = MAX_PEAKS;
-  }
-
-  return { peaks: next, changed };
-}
-
-function normalizePeaks(peaks: Peak[]): Peak[] {
-  return peaks
-    .map((peak) => sanitizePeak(peak))
-    .filter((peak): peak is Peak => peak != null)
-    .slice(0, MAX_PEAKS)
-    .sort((a, b) => a.f - b.f);
-}
-
-function sanitizePeak(peak: { f: number; q: number; gain: number } | null | undefined): Peak | null {
-  if (!peak) return null;
-  const f = Number(peak.f);
-  const q = Number(peak.q);
-  const gain = Number(peak.gain);
-  if (!Number.isFinite(f) || !Number.isFinite(q) || !Number.isFinite(gain)) {
-    return null;
-  }
-  return {
-    f: clamp(f, 5, 20_000),
-    q: clamp(q, 0.1, 50),
-    gain: clamp(gain, 0, 2),
-  };
-}
-
-function arraysEqual(a: Peak[], b: Peak[]) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (!peaksEqual(a[i], b[i])) return false;
-  }
-  return true;
-}
-
-function peaksEqual(a: Peak, b: Peak) {
-  return (
-    Math.abs(a.f - b.f) < 0.5 &&
-    Math.abs(a.q - b.q) < 1e-3 &&
-    Math.abs(a.gain - b.gain) < 1e-3
-  );
-}
-
-function clamp(value: number, min: number, max: number) {
-  if (!Number.isFinite(value)) return min;
-  if (value <= min) return min;
-  if (value >= max) return max;
-  return value;
 }
 
 function hasWindow() {

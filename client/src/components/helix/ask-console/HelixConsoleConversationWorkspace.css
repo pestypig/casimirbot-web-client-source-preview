@@ -30,3 +30,23 @@
   .helix-console-conversations__wide-only { display: block; }
   .helix-console-conversations[data-layout-variant="dock"] .helix-console-conversations__layout { grid-template-rows: minmax(0, 1fr); }
 }
+
+/* A single reading column, including when Window Preview gives the Agent more space. */
+[data-agent-chat] .helix-console-conversations__layout {
+  min-width: 0; grid-template-columns: minmax(0,1fr); gap: .375rem;
+}
+[data-agent-chat][data-layout-variant="dock"] .helix-console-conversations__layout { grid-template-rows: auto minmax(0,1fr); }
+[data-agent-chat] .helix-console-conversations__channels {
+  flex-direction: row; overflow: auto hidden; white-space: nowrap; padding: .25rem; border: none;
+}
+[data-agent-chat] .helix-console-conversations__wide-only { display: none; }
+[data-agent-chat] .helix-console-conversations__pane { position: relative; border: none; padding: .5rem; }
+[data-agent-chat] .helix-console-conversations__body { overflow-anchor: none; overscroll-behavior-y: contain; padding: 0 .5rem .75rem; }
+.agent-thread [role="log"] > div > article[data-speaker] { border: none; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.6; }
+.agent-thread article[data-speaker] > p:first-child { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.agent-thread article[data-speaker="person"] { width: fit-content; max-width: 88%; margin: 1.25rem 0 .65rem auto; border-radius: 1.1rem; background: #263448; }
+.agent-thread article[data-speaker="agent"] { background: transparent; padding: .25rem 0; }
+.agent-thread article[data-speaker="person"] > p:nth-child(2) { margin: 0; font: inherit; }
+
+[data-agent-chat] .helix-console-conversations__channels [aria-current="page"] { order: -1; }
+[data-agent-chat] .helix-console-conversations__header:not(:has(button, details, [role="status"])) { display: none; }

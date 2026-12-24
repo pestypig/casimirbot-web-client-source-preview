@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import type { CodexMirrorTurn } from "@shared/helix-codex-conversation-mirror";
 import {
   parseDesktopRuntimeSnapshot,
   resolveRuntimeCapabilities,
@@ -10,6 +11,8 @@ import {
 const NATIVE_HANDSHAKE_TIMEOUT_MS = 2_000;
 
 type DesktopRuntimeBridge = Readonly<{
+  windowPreview?: (action: "open" | "list" | "arm" | "close" | "stop" | "play" | "input" | "input-stop",
+    url?: string, data?: unknown) => Promise<unknown>;
   transcribeIsolatedDiscordSegment?: (request: {
     receipt: Omit<import("../../components/helix/ask-console/shared-live-room/DiscordIsolatedAudioRelay").IsolatedAudioReceipt, "pcm">;
     wav: Uint8Array;
@@ -81,19 +84,34 @@ type DesktopRuntimeBridge = Readonly<{
   getMinecraftIntegratedWorld?: () => Promise<unknown>;
   selectMinecraftIntegratedWorld?: () => Promise<unknown>;
   clearMinecraftIntegratedWorld?: () => Promise<unknown>;
-  openAuth0AccountLink?: (authorizationUrl: unknown) => Promise<unknown>;
+  openAuth0AccountLink?: (authorizationUrl: unknown, browser?: string) => Promise<unknown>;
+  readCodexPlayChat?: (requestId: string, sessionId: string) => Promise<CodexMirrorTurn[]>;
   openAuth0ProfileSignIn?: () => Promise<unknown>;
   openRoomService?: (input: { authority: string; room_id: string }) => Promise<unknown>;
   openPublisherAccount?: () => Promise<unknown>;
+  openRemoteWorkJobs?: () => Promise<unknown>;
+  openRemoteWorkApproval?: (requestId: string) => Promise<unknown>;
+  onRemoteWorkLaunch?: (listener: (launch: unknown) => void) => () => void;
   managedAiDeviceLink?: (action: "inspect" | "start" | "check" | "disconnect") => Promise<unknown>;
   personalMcpDeviceRegistration?: (action: "inspect" | "start" | "check") => Promise<unknown>;
   personalMcpP1Connection?: (action: "inspect" | "start" | "resume" | "completion") => Promise<unknown>;
+  recoverCodexGoal?: (requestId?: string) => Promise<unknown>;
   onPersonalMcpP1Completion?: (listener: (state: unknown) => void) => () => void;
   managedAiTextTurn?: (prompt: string) => Promise<unknown>;
   cappedMembershipStatus?: () => Promise<unknown>;
   cappedMembershipTextTurn?: (prompt: string) => Promise<unknown>;
   cappedMembershipAgentProbe?: () => Promise<unknown>;
+  cappedMembershipAgentBrief?: (job: unknown) => Promise<unknown>;
+  subscriberAgentChat?: (conversation: string, input: unknown) => Promise<unknown>;
+  onSubscriberChatChanged?: (listener: () => void) => () => void;
+  subscriberMicrophonePreview?: boolean;
+  reviewSubscriberStorage?: (requestId: string, conversation: string, turnId: string) => Promise<unknown>;
+  privateSpikePlan?: (requestId: string, job: unknown) => Promise<unknown>;
+  sortMarkedChestsUsingMembership?: (requestId: string, item: string) => Promise<unknown>;
+  readSpikeWorldPlan?: () => Promise<{ ok: boolean; prompt?: string; code?: string }>;
   cappedMembershipVoiceStart?: (request: unknown) => Promise<unknown>;
+  cappedMembershipVoiceDestination?: (roomId: string) => Promise<unknown>;
+  cappedMembershipVoiceStop?: () => Promise<unknown>;
   openAuth0StepUp?: (authorizationUrl: unknown) => Promise<unknown>;
   openRobinhoodOAuth?: (authorizationUrl: unknown) => Promise<unknown>;
   getRealtimeTexturePackState?: () => Promise<unknown>;
@@ -108,6 +126,8 @@ type DesktopRuntimeBridge = Readonly<{
   readCodexMirror?: (selection: { bindingId: string; helixConversationId: string; visibleLimit?: 3 | 50 }) => Promise<unknown>;
   codexStreamGrants?: (request: unknown) => Promise<unknown>;
   setFriendPublisherActive?: (active: boolean) => Promise<unknown>;
+  onFriendStreamAgentControl?: (listener: (command: unknown) => void) => () => void;
+  ackFriendStreamAgentControl?: (ack: unknown) => Promise<unknown>;
   personalDiscordStream?: (request: unknown) => Promise<unknown>;
   stopMessageCloud?: () => Promise<unknown>;
   getMessageCloudStatus?: () => Promise<{ visible: boolean;

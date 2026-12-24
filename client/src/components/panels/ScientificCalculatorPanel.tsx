@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { RpnSpectroscopyEvidence } from "@/components/physics-glyphs/RpnSpectroscopyEvidence";
+import { CasimirCouponThermalEvidence } from "./CasimirCouponThermalEvidence";
 import {
   SCIENTIFIC_CALCULATOR_DRAFT_KEY,
   SCIENTIFIC_CALCULATOR_MATH_PICKED_EVENT,
   type ScientificCalculatorMathPickedDetail,
 } from "@/lib/scientific-calculator/events";
 import { formatScientificCalculatorDebugLog } from "@/lib/scientific-calculator/debugLog";
+import { CalculatorResult } from "../workstation/PanelReadout";
 import { runScientificSolve, type ScientificSolveTrace } from "@/lib/scientific-calculator/solver";
 import { classifyScientificCalculatorExpression } from "@shared/scientific-calculator-workbench";
 import { runTheoryCompoundRunNow, type TheoryCompoundRunSolveScope } from "@/lib/theory/runTheoryCompoundRunNow";
@@ -795,6 +798,8 @@ export default function ScientificCalculatorPanel() {
               ) : null}
             </div>
           </div>
+          <RpnSpectroscopyEvidence />
+          <CasimirCouponThermalEvidence />
           {activeTheoryRun ? (
             <div className="mb-3 flex flex-wrap gap-2">
               <Button data-helix-interaction-kind="act" data-helix-authority-state="client_local" data-helix-control-id="workstation.panel.scientific-calculator.scientific-calculator-panel.handle-run-theory-compound-run-scalar-only" size="sm" variant="secondary" onClick={() => handleRunTheoryCompoundRun("scalar_only")}>
@@ -1462,7 +1467,7 @@ export default function ScientificCalculatorPanel() {
                   dangerouslySetInnerHTML={{ __html: resultMathHtml }}
                 />
               ) : null}
-              <div className="font-mono text-slate-100">{lastSolve.result_text || lastSolve.error || "n/a"}</div>
+              <CalculatorResult value={lastSolve.result_text || lastSolve.error || "n/a"}/>
             </div>
             <div className="rounded-md border border-slate-800 bg-slate-950/50 p-3 text-xs">
               <div className="mb-1 text-[10px] uppercase tracking-wide text-slate-500">{t("scientificCalculator.result.trace")}</div>

@@ -22,11 +22,11 @@ import {DEEPMIX_TOY_ENGINE_VERSION,deepMixToyFleetToTrip,
 export type DeepMixParams=DeepMixToyParams;
 
 // -------------------- UI Component --------------------
-export default function DeepMixSweetSpot() {
+export default function DeepMixSweetSpot({initial}: {initial?:{ships:number; ratePerShipKgS:number; horizonYears:number}} = {}) {
   // Controls
-  const [ships, setShips] = useState<number>(1_000_000); // fleet size
-  const [rateKgS, setRateKgS] = useState<number>(1e3); // kg/s per ship
-  const [horizonYrs, setHorizonYrs] = useState<number>(200);
+  const [ships, setShips] = useState<number>(initial?.ships ?? 1_000_000); // fleet size
+  const [rateKgS, setRateKgS] = useState<number>(initial?.ratePerShipKgS ?? 1e3); // kg/s per ship
+  const [horizonYrs, setHorizonYrs] = useState<number>(initial?.horizonYears ?? 200);
   const [exportStatus,setExportStatus]=useState('');
 
   // Base params + luminosity proxy

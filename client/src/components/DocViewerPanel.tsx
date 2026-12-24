@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React from "react";
 import { marked, type MarkedOptions, type Tokens } from "marked";
 import { renderToString as renderKatexToString } from "katex";
@@ -578,7 +579,8 @@ export function DocViewerPanel() {
     [documentTranslationAccountLocale],
   );
   const { t } = useInterfaceText(interfaceLanguage.code);
-  const [query, setQuery] = React.useState("");
+  const searchDraft=usePanelDraft("prepare_docs");
+  const [query, setQuery] = React.useState(searchDraft?.search??"");
   const [researchLibraryDocuments, setResearchLibraryDocuments] = React.useState<HelixResearchLibraryDocumentSummary[]>([]);
   const [researchLibraryStatus, setResearchLibraryStatus] = React.useState<"loading" | "ready" | "signed_out" | "error">("loading");
   const [researchLibraryError, setResearchLibraryError] = React.useState<string | null>(null);

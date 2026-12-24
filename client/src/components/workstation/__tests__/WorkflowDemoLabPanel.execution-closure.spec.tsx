@@ -29,11 +29,6 @@ describe("WorkflowDemoLabPanel execution closure", () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     useTheoryExperimentWorkflowStore.getState().reset();
-    useAgiChatStore.setState({
-      sessions: {},
-      activeId: "chat:theory-closure",
-      hydrated: true,
-    });
     testRuntime.launchHelixAskPrompt.mockReset();
     vi.stubGlobal(
       "fetch",
@@ -45,6 +40,8 @@ describe("WorkflowDemoLabPanel execution closure", () => {
       })),
     );
     await fetchAccountCapabilityPolicy();
+    // Resolving the account may replace the active chat store.
+    useAgiChatStore.setState({sessions:{},activeId:undefined,hydrated:true});
   });
 
   afterEach(() => {
@@ -56,7 +53,7 @@ describe("WorkflowDemoLabPanel execution closure", () => {
 
   it("inserts an editable non-terminal closure prompt without auto-submit", async () => {
     const started = useTheoryExperimentWorkflowStore.getState().start({
-      sourceSessionId: "chat:theory-closure",
+      sourceSessionId: useAgiChatStore.getState().newSession("Theory closure"),
       target: "Compare the registered badge",
       selectedBadgeIds: ["study.casimir_dp.evidence_map_stage3"],
       lanyonRequested: true,

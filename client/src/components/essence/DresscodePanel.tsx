@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1815,10 +1816,12 @@ function parseVectorizerOutline(svg: string): VectorizerOutline | null {
 }
 
 export default function DresscodePanel() {
-  const [selectedId, setSelectedId] = useState<string>(LOOK_LIBRARY[0].id);
-  const [pxPerUnit, setPxPerUnit] = useState<number>(LOOK_LIBRARY[0].scalePxPerUnit);
-  const [gridSpacingUnits, setGridSpacingUnits] = useState<number>(LOOK_LIBRARY[0].gridEvery ?? 2);
-  const [viewMode, setViewMode] = useState<"flat" | "assembled">("flat");
+  const draft=usePanelDraft("prepare_look");
+  const initialLook=LOOK_LIBRARY.find(look=>look.id===draft?.look) ?? LOOK_LIBRARY[0];
+  const [selectedId, setSelectedId] = useState<string>(initialLook.id);
+  const [pxPerUnit, setPxPerUnit] = useState<number>(initialLook.scalePxPerUnit);
+  const [gridSpacingUnits, setGridSpacingUnits] = useState<number>(initialLook.gridEvery ?? 2);
+  const [viewMode, setViewMode] = useState<"flat" | "assembled">(draft?.view ?? "flat");
   const [highlightPiece, setHighlightPiece] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -1826,7 +1829,7 @@ export default function DresscodePanel() {
   const [showPatterns, setShowPatterns] = useState<boolean>(true);
   const [showEdgeMeanders, setShowEdgeMeanders] = useState<boolean>(true);
   const [meanderParams, setMeanderParams] = useState<MeanderParams>({
-    ...(LOOK_LIBRARY[0].meanderDefaults ?? FALLBACK_MEANDER_PARAMS)
+    ...(initialLook.meanderDefaults ?? FALLBACK_MEANDER_PARAMS)
   });
   const [complexityBudget, setComplexityBudget] = useState<ComplexityBudget>({
     targetMinutes: 60,

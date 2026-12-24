@@ -1,3 +1,4 @@
+import {usePanelDraft} from "@/lib/workstation/panelDraft";
 import React, { useEffect, useRef, useState } from "react";
 import { openLumaStream, type ChatMsg } from "@/lib/luma-client";
 import { buildContext } from "@/lib/luma/compose-context";
@@ -11,7 +12,8 @@ type PanelMode = "local" | "surface";
 export function LumaPanel() {
   const [mode, setMode] = useState<PanelMode>("local");
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [input, setInput] = useState("");
+  const draft=usePanelDraft("prepare_luma");
+  const [input, setInput] = useState(draft?.message ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastPlan, setLastPlan] = useState<SurfacePlanResult | null>(null);
