@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "8624c245f74dbeee42e47b74a723209b403c342e",
+  "scope": "Job demo link",
+  "files": [
+    {
+      "path": "client/src/pages/market-home.html",
+      "sha256": "43eaa34aed70625383efcb7bcb516ea27bd726cec996630cc67c0374dfe776be"
+    }
+  ]
+}

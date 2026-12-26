@@ -1,3 +1,9 @@
+## Job demo link · December 26, 2026
+
+The footer links to the existing simulated job. The reasoning timeline shows one AI planner, a single controller and an example of their timing. The simulation and the linked desktop app have separate permissions. This selection omits media, runtime configuration and the planner implementation.
+
+The [selected file](SOURCE_ADDENDUM_ALPHA111_DELIVERY.json) matches canonical commit `8624c245f74dbeee42e47b74a723209b403c342e`. Previous inventories apply to all other files.
+
 ## Spike on the homepage and alpha.111 downloads · December 26, 2026
 
 The [homepage and download files](SOURCE_ADDENDUM_ALPHA111_SITE.json) match canonical commit `98b763cf5a7c917f6bfc10ffe39cd8c2dfeb3df9`. The example timeline shows how one planner can consider the next action while the controller carries out the current one. The bars illustrate overlap. Their lengths do not represent measured model latency. The download page pairs the [Minecraft Java 1.21.8 companion and sensor](https://github.com/pestypig/casimirbot-minecraft-releases/releases/tag/minecraft-1.21.8-desktop-alpha.111) with the approved Windows installer by version and SHA-256.
