@@ -17,6 +17,24 @@ const session = (available: boolean, optedIn: boolean) => ({
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it("distinguishes a saved opt-in from current room access and recovers without another opt-in", async () => {
+  const unavailable = session(false, true);
+  unavailable.experimental_features.shared_realtime_rooms.enabled = false;
+  unavailable.account_policy = buildHelixAccountCapabilityPolicy("user");
+  let current = unavailable;
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(current));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SharedLiveRoomsAccessControl />);
+  const control = await screen.findByRole("switch", { name: "Shared Live Rooms" });
+  await waitFor(() => expect(control).toHaveTextContent("Rooms Unavailable"));
+  expect(control).toHaveAttribute("aria-checked", "true");
+  expect(control).toHaveAttribute("title", expect.stringContaining("saved"));
+  current = session(true, true);
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(control).toHaveTextContent("Rooms On"));
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
 it("enables rooms from Helix Ask for an eligible account", async () => {
   let enabled = false;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -66,6 +84,8 @@ it("refreshes eligibility when the owner returns from browser approval", async (
   render(<SharedLiveRoomsAccessControl />);
   const control = await screen.findByRole("switch", { name: "Shared Live Rooms" });
   await waitFor(() => expect(control).toBeDisabled());
+  expect(await screen.findByText(/Ask the host to check room access/)).toBeTruthy();
+  expect(control).toHaveTextContent("Rooms Unavailable");
   available = true;
   fireEvent(window, new Event("focus"));
   await waitFor(() => expect(control).toBeEnabled());

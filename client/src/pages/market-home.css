@@ -43,15 +43,13 @@
 .cb-home .cb-prose > :is(h2, h3) + p { margin-top: .68rem; }
 .cb-home .cb-prose > * + h3 { margin-top: 1.75rem; }
 .cb-prose strong { color: var(--paper); font-weight: 650; }
-.cb-proof { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); gap: clamp(1.75rem, 6vw, 7rem); align-items: start; padding: clamp(1.4rem, 3.5vw, 3.4rem); margin-bottom: clamp(2.5rem, 4vw, 4rem); background: #15282a; border-left: 3px solid var(--accent); border-radius: .25rem .85rem .85rem .25rem; }
-.cb-proof h2 { font-size: clamp(1.65rem, 2.65vw, 2.65rem); }
-.cb-counts table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }
-.cb-counts caption { padding-bottom: .5rem; font-weight: 650; text-align: left; color: var(--paper); }
-.cb-counts th, .cb-counts td { padding: .4rem .15rem; text-align: right; border-bottom: 1px solid #395051; color: var(--paper); }
-.cb-counts tr > th:first-child { text-align: left; }
-.cb-counts tbody th { font-weight: 450; }
-.cb-counts thead th { font-size: .8rem; font-weight: 500; color: var(--muted); }
-.cb-counts td:last-child { color: #b6efd9; }
+.cb-reasoning { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding: clamp(1.25rem, 3.5vw, 3.4rem); margin-bottom: clamp(2.5rem, 4vw, 4rem); background: #15282a; border-left: 3px solid var(--accent); border-radius: .25rem .85rem .85rem .25rem; }
+.cb-lanes { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: clamp(.75rem, 2vw, 1.65rem); }
+.cb-lanes span { display: block; font: 400 clamp(.86rem, 1.2vw, .96rem)/2.2 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.cb-lanes span:first-child { color: var(--accent); }
+/* The labels set the row height, even when the timeline grows wider. */
+.cb-lanes svg { position: absolute; grid-column: 2; inset: 0; width: 100%; height: 100%; color: var(--accent); }
+.cb-timeline figcaption { border-top: 1px solid #395051; padding-top: .75rem; margin-top: .7rem; }
 .cb-solar { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(1.75rem, 5vw, 6rem); align-items: start; margin-top: 1.7rem; }
 .cb-solar figure { max-width: 22rem; }
 .cb-solar img { display: block; width: 100%; height: auto; border-radius: .5rem; }
@@ -70,7 +68,7 @@
 .cb-membership .cb-button:hover { background: #245649; color: #fff; }
 .cb-footer { padding-block: 1.5rem; border-top: 1px solid var(--line); }
 @media (max-width: 850px) {
-  .cb-hero { grid-template-columns: 1fr; gap: 1.75rem; }
+  .cb-hero, .cb-reasoning { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
   .cb-hero > div { max-width: 45rem; }
   .cb-hero p { max-width: 60ch; }
   .cb-row, .cb-membership, .cb-solar { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); gap: 1.75rem; }
@@ -82,8 +80,7 @@
   .cb-nav a[href="#how-it-works"] { display: none; }
   .cb-hero { padding-block: 2rem; }
   .cb-actions { gap: .75rem 1rem; margin-top: 1.15rem; }
-  .cb-row, .cb-proof, .cb-membership, .cb-solar { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
+  .cb-row, .cb-reasoning, .cb-membership, .cb-solar { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
   .cb-solar figure { max-width: 19rem; }
-  .cb-counts { margin-top: .5rem; }
   .cb-footer { align-items: start; flex-direction: column; }
 }

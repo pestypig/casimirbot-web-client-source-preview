@@ -106,6 +106,7 @@ type DesktopRuntimeBridge = Readonly<{
   onSubscriberChatChanged?: (listener: () => void) => () => void;
   subscriberMicrophonePreview?: boolean;
   reviewSubscriberStorage?: (requestId: string, conversation: string, turnId: string) => Promise<unknown>;
+  surveySubscriberStorage?: (requestId: string, conversation: string, turnId: string) => Promise<unknown>;
   privateSpikePlan?: (requestId: string, job: unknown) => Promise<unknown>;
   sortMarkedChestsUsingMembership?: (requestId: string, item: string) => Promise<unknown>;
   readSpikeWorldPlan?: () => Promise<{ ok: boolean; prompt?: string; code?: string }>;

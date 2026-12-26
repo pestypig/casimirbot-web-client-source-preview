@@ -1,0 +1,34 @@
+{
+  "canonical_commit": "82707279a27d0799457b2fe00437257eb2a2e40d",
+  "scope": "Room access, setup controls and client tests",
+  "files": [
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/__tests__/NativeRoomConnectionPanel.spec.tsx",
+      "sha256": "45a355a689be21296ebdc2afd74c167796828b58fe1ccb747d4a76b0a2885ad3"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/__tests__/SharedLiveRoomsAccessControl.spec.tsx",
+      "sha256": "fcdd55acde7c28268fb08fc669df3749f999cb5b24646d41a39b01d2d2b850db"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/NativeRoomConnectionPanel.tsx",
+      "sha256": "21006b6bd7d242316d10b16915399141fa04cd60a229469397f227f0ec66c64a"
+    },
+    {
+      "path": "client/src/components/helix/ask-console/shared-live-room/SharedLiveRoomsAccessControl.tsx",
+      "sha256": "2ce6aadb08e407c652bf3efb968ce92206f50525c3bc1820e358bdb06b1f4830"
+    },
+    {
+      "path": "client/src/components/workstation/friends-parties/__tests__/FriendsPartiesPanel.spec.tsx",
+      "sha256": "a069b6b55d38daea2ca65fa79b930ecd1408c183ce7a925dc578d92b3266ce58"
+    },
+    {
+      "path": "client/src/components/workstation/friends-parties/FriendsPartiesPanel.tsx",
+      "sha256": "10b23f22c14f825c6c8b4ce731ef023b3d5de853759b6823122f3e24f281e601"
+    },
+    {
+      "path": "client/src/lib/runtime/RuntimeSurfaceProvider.tsx",
+      "sha256": "f0cc234728a63e2dca49edae0a36a3a8927154b221f2b445f5fb9aa2db814815"
+    }
+  ]
+}

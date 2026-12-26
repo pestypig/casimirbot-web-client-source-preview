@@ -8,7 +8,13 @@ import type {
 import { friendsPartiesApi } from "./FriendsPartiesApi";
 import { FriendsConnectionRecovery } from "./FriendsConnectionRecovery";
 import { FriendStreamsPanel } from "./FriendStreamsPanel";
+import { FriendsDiscoverTabs } from "./FriendsDiscoverTabs";
+import { AccountAgentInboxPanel, useAccountInboxAvailability } from "./AccountAgentInboxPanel";
+import { December3InboxPreviewCard, ResearchFrontierInboxPanel, useResearchFrontierAvailability } from "./ResearchFrontierInboxPanel";
+import { DiscoverPanel } from "./DiscoverPanel";
+import { desktopDiscoverRequest, useDesktopDiscoverPreview } from "./DesktopDiscoverPreview";
 import { useAgiChatStore } from "@/store/useAgiChatStore";
+import { NativeRoomConnectionPanel } from "@/components/helix/ask-console/shared-live-room/NativeRoomConnectionPanel";
 import { SharedLiveRoomsAccessControl } from "@/components/helix/ask-console/shared-live-room/SharedLiveRoomsAccessControl";
 import { FriendChatBoard } from "./FriendChatBoard";
 import { useVoicePartyMediaBridge } from "./useVoicePartyMediaBridge";
@@ -16,6 +22,8 @@ import { requestOpenSharedLiveRoomDialog, useSharedLiveRoomGuideProjection } fro
   "@/components/helix/ask-console/shared-live-room/SharedLiveRoomGuideProjection";
 import { HELIX_ACCOUNT_CAPABILITY_POLICY_EVENT, readCachedAccountProfileIdentity } from
   "@/lib/workstation/accountCapabilityPolicy";
+
+const LocalSolarInboxPreview = React.lazy(() => import("./LocalSolarInboxPreview"));
 
 const subscribeProfile = (notify: () => void) => {
   window.addEventListener(HELIX_ACCOUNT_CAPABILITY_POLICY_EVENT, notify);
@@ -42,9 +50,35 @@ const StatusBadge = ({ state }: { state: string }) => (
   </span>
 );
 
-export function FriendsPartiesPanel() {
+export function FriendsPartiesPanel({ discoverPreview, inboxPreview }: {
+  discoverPreview?: React.ReactNode;
+  inboxPreview?: React.ReactNode;
+} = {}) {
   const identity = useSyncExternalStore(subscribeProfile, profileKey, profileKey);
-  return <ProfileFriendsPartiesPanel key={identity} />;
+  return <FriendsDesktopMount key={identity} discoverPreview={discoverPreview} inboxPreview={inboxPreview} />;
+}
+
+function FriendsDesktopMount({ discoverPreview, inboxPreview }: {
+  discoverPreview?: React.ReactNode;
+  inboxPreview?: React.ReactNode;
+}) {
+  const { available, solarInboxPreview } = useDesktopDiscoverPreview(
+    !discoverPreview && !!readCachedAccountProfileIdentity().profileId,
+  );
+  const discover = discoverPreview ?? (available ? <DiscoverPanel request={desktopDiscoverRequest} workstationOnly /> : null);
+  const solarInbox = discoverPreview ? inboxPreview : solarInboxPreview
+    ? <React.Suspense fallback={<p>Loading local Inbox preview…</p>}><LocalSolarInboxPreview /></React.Suspense>
+    : undefined;
+  const accountInboxAvailable = useAccountInboxAvailability(!!readCachedAccountProfileIdentity().profileId && !discoverPreview);
+  const frontier = useResearchFrontierAvailability(!!readCachedAccountProfileIdentity().profileId && !discoverPreview);
+  const inbox = accountInboxAvailable || frontier
+    ? <>
+      {frontier ? <><ResearchFrontierInboxPanel />{solarInboxPreview && <December3InboxPreviewCard />}</> : solarInbox}
+      {accountInboxAvailable && <AccountAgentInboxPanel />}
+    </> : solarInbox;
+  return <FriendsDiscoverTabs discover={discover} inbox={inbox}>
+    <ProfileFriendsPartiesPanel />
+  </FriendsDiscoverTabs>;
 }
 
 function ProfileFriendsPartiesPanel() {
@@ -57,6 +91,7 @@ function ProfileFriendsPartiesPanel() {
   const [foundProfile, setFoundProfile] = useState<HelixSocialProfile | null>(null);
   const liveRoom = useSharedLiveRoomGuideProjection();
   const activeChatId = useAgiChatStore(state => state.activeId);
+  const [reviewRooms, setReviewRooms] = useState(false);
   const [roomInviteHandle, setRoomInviteHandle] = useState<string | null>(null);
   const openRoomForFriend = (handle: string) => {
     setRoomInviteHandle(handle);
@@ -197,7 +232,8 @@ function ProfileFriendsPartiesPanel() {
                 className="rounded bg-cyan-500/20 px-3 py-2 text-cyan-100 disabled:opacity-50">Continue to Live Room controls</button>
               <button type="button" onClick={() => setRoomInviteHandle(null)}>Close</button>
             </div>
-            {!liveRoom.controller_available && <p className="mt-2 text-slate-400">After enabling Rooms, open Helix Ask to load the room controls.</p>}
+            {!liveRoom.controller_available && window.casimirDesktop?.openAuth0AccountLink &&
+              <NativeRoomConnectionPanel fieldIdPrefix="friend-invite-hosted-room" realtimeSessionId={null} runtimeActive={false} />}
           </section>}
         <FriendChatBoard key={`chat:${snapshot.profile.profile_id}`} friends={snapshot.friendships} onOpenHostedRoom={openRoomForFriend}/>
         <div className="grid gap-4 xl:grid-cols-[minmax(300px,0.9fr)_minmax(420px,1.25fr)]">
@@ -296,7 +332,17 @@ function ProfileFriendsPartiesPanel() {
               <p className="mt-1 text-xs text-slate-400">Program grants currently support host-shared reads. Access to a guest’s programs from the host is not available here yet.</p>
               <button disabled={!liveRoom.controller_available} onClick={requestOpenSharedLiveRoomDialog}
                 className="mt-2 rounded bg-cyan-500/20 px-3 py-2 text-cyan-100 disabled:opacity-50">Open Live Room controls</button>
-              {!liveRoom.controller_available && <p className="mt-1 text-xs text-slate-400">Open Helix Ask to make Live Room controls available.</p>}
+              {!liveRoom.controller_available && (roomInviteHandle ?
+                <p className="mt-1 text-xs text-slate-400">Check access in Hosted room setup above.</p> :
+                <div className="mt-2 space-y-2">
+                  <button type="button" aria-expanded={reviewRooms} className="text-sm text-cyan-200"
+                    onClick={() => setReviewRooms(open => !open)}>Check room access</button>
+                  {reviewRooms && <>
+                    <SharedLiveRoomsAccessControl />
+                    {window.casimirDesktop?.openAuth0AccountLink && <NativeRoomConnectionPanel
+                      fieldIdPrefix="friends-hosted-room" realtimeSessionId={null} runtimeActive={false} />}
+                  </>}
+                </div>)}
             </div>
             {!party ? (
               <div className="mt-4 space-y-4">

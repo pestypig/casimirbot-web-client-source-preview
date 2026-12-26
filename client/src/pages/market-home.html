@@ -8,7 +8,7 @@
     <section class="cb-hero" aria-labelledby="home-title">
       <div>
         <h1 id="home-title">Meet Spike, your Minecraft companion.</h1>
-        <p>Ask Spike to sort supplies and tell it which chests to leave alone. Review the job in Helix Ask, then watch Spike walk, move items and check the result.</p>
+        <p>Ask Spike to gather wood in Minecraft chat. Approve the job, watch Spike walk to a tree and collect logs, then send your next request in the same chat.</p>
         <div class="cb-actions"><a class="cb-button" href="/download">Download for Windows <span aria-hidden="true">↓</span></a><a href="#membership">What $5 includes</a></div>
       </div>
       <figure class="cb-demo">
@@ -17,39 +17,48 @@
       </figure>
     </section>
 
-    <section class="cb-row" id="how-it-works" aria-labelledby="connected-title">
-      <h2 id="connected-title">How an agent works with your software</h2>
+    <section class="cb-reasoning" id="how-it-works" aria-labelledby="reasoning-title">
       <div class="cb-prose">
-        <p>A reasoning model can choose a plan and revise it when conditions change. A program knows its own state and how to carry out its operations. An adapter connects the two. It describes the available actions, supplies observations with their sources, and returns a receipt after each action. The agent can check what happened before choosing again.</p>
-        <p>The Windows app shows the conversation, the proposed job and its results. CasimirBot.com connects accounts, devices and services. A connection identifies who is asking. A job contract records what the operator actually allows.</p>
+        <h2 id="reasoning-title">How an AI agent plans while it acts</h2>
+        <p>You set a goal. The AI uses what it observes to choose an action. One controller checks each action against your permissions, carries it out and measures what changed.</p>
+        <p>With <strong>concurrent reasoning</strong>, the AI can consider the next step while the current action is still underway. That choice stays tentative until the controller verifies the result. If conditions change, the AI can revise its plan.</p>
+        <p>For Spike, that means checking what actually landed in the kit before swinging again.</p>
       </div>
-    </section>
-
-    <section class="cb-proof" id="app-in-action" aria-labelledby="proof-title">
-      <div class="cb-prose">
-        <h2 id="proof-title">“Sort mud and leave the portal chest alone.”</h2>
-        <p>In an earlier chest-sorting test (R533), Codex planned the job and two Responses calls ranked the batches. The Minecraft mod handled walking, moving inventory and checking each move. Spike moved 16 mud in four batches and returned to waiting for instructions.</p>
-        <p>The two ranking calls together cost <strong>$0.000094</strong> at the model provider. The adapter already knows how to walk to a chest and move a stack, so the model can spend its turns deciding which batch comes next.</p>
-      </div>
-      <div class="cb-counts">
-        <table><caption>Saved Minecraft inventories</caption><thead><tr><th scope="col">Chest</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody>
-          <tr><th scope="row">West source</th><td>8</td><td>0</td></tr>
-          <tr><th scope="row">East source</th><td>8</td><td>0</td></tr>
-          <tr><th scope="row">Destination</th><td>62</td><td>78</td></tr>
-          <tr><th scope="row">Protected portal</th><td colspan="2">Untouched</td></tr>
-        </tbody></table>
-      </div>
+      <figure id="app-in-action" class="cb-timeline">
+        <div class="cb-lanes" role="img" aria-label="Time runs from left to right. The environment keeps changing and the stop control stays available. Perception and AI planning can overlap an action. One controller checks permission before each action, executes one at a time and verifies each result.">
+          <div aria-hidden="true">
+            <span>Time</span><span>Environment</span><span>Perception</span><span>AI planning</span>
+            <span>Policy check</span><span>Execution</span><span>Verification</span><span>Stop control</span>
+          </div>
+          <svg aria-hidden="true" viewBox="0 0 340 256" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="14">
+            <defs>
+              <pattern id="cb-time-grid" width="40" height="32" patternUnits="userSpaceOnUse" stroke-width="1">
+                <path d="M1 0V32" stroke-opacity=".22"/>
+                <path d="M21 0V32" stroke-opacity=".08"/>
+              </pattern>
+            </defs>
+            <rect y="29" width="340" height="227" fill="url(#cb-time-grid)" stroke="none"/>
+            <path d="M0 16H337M329 10l9 6-9 6" stroke-width="1.6"/>
+            <path d="M1 22V10M41 22V10M81 22V10M121 22V10M161 22V10M201 22V10M241 22V10M281 22V10M321 22V10" stroke-width="1.2"/>
+            <path d="M0 48H340"/>
+            <path d="M0 80H10M50 80H120M170 80H240M260 80H330" stroke="#8fd6f0"/>
+            <path d="M10 112H40M130 112H160M180 112H220M270 112H310" stroke="#ffe1a4"/>
+            <path d="M40 144H50M160 144H170M250 144H260" stroke="#f2f5f0"/>
+            <path d="M50 176H120M170 176H240M260 176H330" stroke="#c2caff"/>
+            <path d="M120 208H130M240 208H250M330 208H340" stroke="#f2f5f0"/>
+            <path d="M0 240H340"/>
+          </svg>
+        </div>
+        <figcaption>Example timing in Minecraft. The three execution bars show a walk to a tree and two swings. Read down to see which tasks overlap.</figcaption>
+      </figure>
     </section>
 
     <section class="cb-row" aria-labelledby="permission-title">
-      <h2 id="permission-title">Who can act, where, and for how long?</h2>
+      <h2 id="permission-title">One chat, one job at a time</h2>
       <div class="cb-prose">
-        <p>You describe the outcome in Helix Ask. The agent proposes a job specifying the world, objects, permitted actions and expiry. You review it before Spike changes an inventory. That lets you approve a sort while keeping the portal chest out of reach. When the contract expires, another action needs fresh authorization.</p>
-        <h3>From Minecraft to robotics</h3>
-        <p>Minecraft keeps moving while Spike plans. Imagine a creature crossing a doorway while Spike approaches. Even if the doorway looks clear again when the answer arrives, the crossing matters.</p>
-        <p>Spike currently uses one planner. We’re exploring <strong>concurrent reasoning</strong>, where perception and safety checks keep running during an approved move. An adviser could look ahead while a reviewer checks assumptions. Only the primary planner could choose the next step, and a change in the path could invalidate that choice.</p>
-        <p>The same design could help a warehouse robot. Its local controller could stop for a person in the aisle while the planner works out a new route. You can explore a simulated sorting job in CasimirBot today.</p>
-        <p><a href="/remote-work">See the simulated sorting job and its receipt</a></p>
+        <p>Link a private Agent chat to your single-player Survival world. In Minecraft, try <code>/spike gather 2 logs</code>. Review what Spike can do in your world before you approve play.</p>
+        <p>The chat stays linked for up to an hour. After each job, Spike waits for your next request. Press <kbd>F10</kbd> to stop play or choose <strong>Unlink /spike</strong> in the Windows app to disconnect.</p>
+        <p><a href="/download#spike-minecraft">Set up Spike for Minecraft Java Edition</a></p>
       </div>
     </section>
 

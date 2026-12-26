@@ -57,7 +57,7 @@ type Room = { room_id: string; title: string; status: string; self_participant_i
 type HostedMinecraftSource = { binding_id: string; source_id: string;
   world_id: string; domain_adapter: string; status: string };
 class RoomRequestError extends Error {
-  constructor(readonly status: number, readonly uncertain: boolean, code: unknown) {
+  constructor(readonly status: number, readonly uncertain: boolean, readonly code: unknown) {
     super(typeof code === "string" && /^[a-z][a-z0-9_]{0,80}$/.test(code)
       ? `${code} (HTTP ${status})` : `room_request_failed (HTTP ${status})`);
   }
@@ -109,11 +109,13 @@ export const nativeRoomJoinKey = async (authority: string, roomId: string, invit
 };
 
 export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTarget,
-  realtimeSessionId, runtimeActive,
+  realtimeSessionId, runtimeActive, membershipSetupOnly = false, authorizationOnly = false,
   onHostedRoomTextOwnerChange, onOpenRoomConsole, onOpenRoomMissionConsole,
   onDiscordVoiceRenewalRequest, onMuteLocalGptLive }: {
   fieldIdPrefix: string; draftStore?: RoomTextDraftStore;
   realtimeSessionId: string | null; runtimeActive: boolean;
+  membershipSetupOnly?: boolean;
+  authorizationOnly?: boolean;
   portalTarget?: HTMLElement | null;
   onHostedRoomTextOwnerChange?: (snapshot: HostedRoomTextOwnerSnapshot | null) => void;
   onOpenRoomConsole?: () => void;
@@ -126,6 +128,7 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
   const [status, setStatus] = useState<Status | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selected, setSelected] = useState<Room | null>(null);
+  const [hostedRoomTitle, setHostedRoomTitle] = useState("");
   const [roomId, setRoomId] = useState("");
   const [invite, setInvite] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,6 +138,7 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
   const generation = useRef(0);
   const refreshSequence = useRef(0);
   const requests = useRef(new Set<AbortController>());
+  const pendingRoomCreation = useRef<{ title: string; key: string } | null>(null);
   const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const discordBridge = useRef<DiscordVoiceGptLiveBridge | null>(null);
   const discordBridgeRoom = useRef<string | null>(null);
@@ -182,6 +186,7 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
     for (const request of requests.current) request.abort();
     requests.current.clear();
     clearWait(); setBusy(false); setRooms([]); setSelected(null); setStatus(null); setInvite(""); setRoomId("");
+    setHostedRoomTitle(""); pendingRoomCreation.current = null;
   }, [clearWait, stopDiscordBridge]);
 
   useEffect(() => {
@@ -374,10 +379,12 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
       if (!value.ready) { setRooms([]); setSelected(null); }
       setMessage(null);
       return value as Status;
-    } catch {
+    } catch (error) {
       if (epoch === generation.current && sequence === refreshSequence.current) {
         setStatus(null); setRooms([]); setSelected(null);
-        setMessage("Room connection status is unavailable. Check your account and try again.");
+        setMessage(error instanceof RoomRequestError && error.status === 403 && error.code === "room_account_unavailable"
+          ? "Room access was denied for this session. Check Shared Live Rooms in Friends & Voice Parties. If unavailable, ask the host to check eligibility. Refresh connection after access changes."
+          : "Room connection status is unavailable. Check your account and try again.");
       }
       return null;
     }
@@ -411,6 +418,7 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
     return () => { unsubscribe?.(); window.removeEventListener(HELIX_ACCOUNT_CAPABILITY_POLICY_EVENT, accountChanged); invalidate(); };
   }, [native, refresh, clearWait, invalidate]);
 
+  const [browser, setBrowser] = useState("default");
   const authorize = async () => {
     generation.current += 1;
     clearWait();
@@ -431,8 +439,10 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
         generation.current += 1; clearWait(); setBusy(false);
         setMessage("Room authorization expired. Close the old Auth0 page, check the browser account, then start a new authorization.");
       }, Math.max(0, Date.parse(receipt.expires_at) - Date.now()));
-      await window.casimirDesktop!.openAuth0AccountLink!(receipt.authorization_url);
-    } catch { if (epoch === generation.current) { clearWait(); setMessage("Room authorization could not start. Check the configured room service and account permissions."); } }
+      const open = window.casimirDesktop!.openAuth0AccountLink!;
+      if (browser === "default") await open(receipt.authorization_url);
+      else await open(receipt.authorization_url, browser);
+    } catch { if (epoch === generation.current) { clearWait(); setMessage("Room authorization could not start. Try the default browser. Check the configured room service and account permissions."); } }
     finally { if (epoch === generation.current) setBusy(false); }
   };
 
@@ -470,6 +480,46 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
       }
     } finally { if (epoch === generation.current) setBusy(false); }
   }, [read, roomId, invite, status?.authority]);
+
+  const createHostedRoom = async () => {
+    const title = hostedRoomTitle.trim();
+    if (!status?.ready || !title || busy) return;
+    const epoch = generation.current;
+    const pending = pendingRoomCreation.current;
+    if (pending && pending.title !== title) {
+      setMessage("Check the pending room before starting another one. Restore its title and retry with the same request.");
+      return;
+    }
+    const request = pending ?? { title, key: `native-room-create:${crypto.randomUUID()}` };
+    pendingRoomCreation.current = request;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const receipt = await read(CONTROL, { operation: "create",
+        request: { title: request.title, capacity_profile: "two_person_voice" },
+        idempotency_key: request.key });
+      if (epoch !== generation.current) return;
+      const room = roomProjection(receipt?.room);
+      if (!room || !room.participants.some(member =>
+        member.participant_id === room.self_participant_id && member.role === "owner"))
+        throw Error("room_create_receipt_invalid");
+      setRooms(previous => [room, ...previous.filter(value => value.room_id !== room.room_id)]);
+      setSelected(room);
+      setHostedRoomTitle("");
+      pendingRoomCreation.current = null;
+      setMessage("Hosted room created. Set up its Discord voice channel below.");
+    } catch (error) {
+      if (epoch !== generation.current) return;
+      if (error instanceof RoomRequestError && !error.uncertain) {
+        pendingRoomCreation.current = null;
+        setMessage("The service rejected this room request. Check your room access and retry.");
+      } else {
+        setMessage("Room creation could not be confirmed. Retry with the same name to check the original request.");
+      }
+    } finally {
+      if (epoch === generation.current) setBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!native) return;
@@ -576,15 +626,39 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
 
   const selectedIsOwner = Boolean(selected?.participants.some((participant: Room["participants"][number]) =>
     participant.participant_id === selected.self_participant_id && participant.role === "owner"));
+  const selectedOwnerPresence = selected?.participants.find(participant =>
+    participant.participant_id === selected.self_participant_id)?.presence;
+  const activeHostedRoomId = status?.ready && selectedIsOwner && selected?.status !== "closed" &&
+    (portalTarget === undefined || portalTarget) ? selected?.room_id : undefined;
+  useEffect(() => {
+    if (!activeHostedRoomId) return;
+    const epoch = generation.current;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const refreshPresence = async () => {
+      if (!active || epoch !== generation.current) return;
+      try {
+        await read(CONTROL, { operation: "presence", room_id: activeHostedRoomId });
+      } catch { /* The next tick can recover while the dialog remains open. */ }
+      if (active && epoch === generation.current)
+        timer = setTimeout(() => { void refreshPresence(); }, 20_000);
+    };
+    timer = setTimeout(() => { void refreshPresence(); },
+      selectedOwnerPresence === "away" ? 0 : 20_000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [activeHostedRoomId, read, selectedOwnerPresence]);
   const renderPanel = (conversation: NativeHostedRoomTextConversationOwner | null) => {
     const missionInConsole = Boolean(onOpenRoomMissionConsole);
     const desktopProfile = readCachedAccountProfileIdentity().profileId;
     const panel = <section className="rounded-xl border border-cyan-300/20 bg-black/20 p-3 md:col-span-2"
       aria-label="Room service connection" data-helix-guidance-target="native-room-connection">
-    <h3 className="text-sm font-semibold text-cyan-100">Hosted service rooms · human conversation by default</h3>
-    <p className="mt-1 text-xs text-slate-400">Membership and room coordination include no AI model. Selecting a separate Codex task uses its owner's AI account only after reviewed instruction queueing. The explicit Discord GPT Live pilot below is a separate, consent-gated bridge.</p>
+      <h3 className="text-sm font-semibold text-cyan-100">{authorizationOnly ? "Room authorization" : membershipSetupOnly
+        ? "Hosted room for membership voice" : "Hosted service rooms · human conversation by default"}</h3>
+      <p className="mt-1 text-xs text-slate-400">{authorizationOnly ? "Use the same account and sign-in method as Desktop. Return here and refresh after authorizing." : membershipSetupOnly
+        ? "Create or select a room you own. Starting managed voice requires a paid allowance and a separately approved Discord call."
+        : "Membership and room coordination include no AI model. Selecting a separate Codex task uses its owner's AI account only after reviewed instruction queueing. The explicit Discord GPT Live pilot below is a separate, consent-gated bridge."}</p>
     {developer ? <p className="mt-1 text-xs text-fuchsia-100">Developer evaluation only: shared AI can use the host's separately configured OpenAI key after exact-message author permission and a reviewed turn request. The host's key and Codex account are not shared with guests.</p> : null}
-    <p className="mt-1 text-xs text-slate-300">{status?.authority ?? "No room service is configured."}</p>
+    <p className="mt-1 text-xs text-slate-300">{status ? status.authority ?? "No room service is configured." : "Room service status unconfirmed."}</p>
     <p className="mt-1 text-xs text-slate-400">{status?.ready
       ? status.room_source_scope_ready === false
         ? "Authorized for room coordination, but this token lacks helix.room_sources.manage. The app operator must add that API permission and grant it to this desktop client before you authorize again. Minecraft source admission is unavailable."
@@ -595,24 +669,41 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
         : `A saved program grant is still valid. CasimirBot is retrying this room connection${status.recovery_failure_code ? ` (${status.recovery_failure_code})` : ""}; refresh to check again.`
       : status && !status.configured
       ? "Hosted rooms are not set up in this installation. The app operator must configure a room service that matches this app's sign-in audience, then restart the app. Local rooms remain available on this device."
-      : "Authorize this account to view or join rooms on the configured service."}</p>
-    {status?.ready ? <p className="mt-1 text-xs text-slate-400">Room authorization is current. Select the room, linked Discord channel, and any local read grants separately before Float or public streaming; this status does not prove a destination or delivery.</p> : null}
-    <p className="mt-1 text-xs text-slate-400">Desktop account profile: <span className="break-all font-mono">{desktopProfile ?? "not verified"}</span>. Room authorization opens your Windows default browser. CasimirBot cannot see that browser profile or its Auth0 account before consent; compare the account shown there with your intended CasimirBot website and Discord-linked identity. Website linking and Full Harness access are separate checks.</p>
+      : status ? "Authorize this account to view or join rooms on the configured service." : null}</p>
+    {status?.ready && !authorizationOnly ? <p className="mt-1 text-xs text-slate-400">Room authorization is current. Select the room, linked Discord channel, and any local read grants separately before Float or public streaming; this status does not prove a destination or delivery.</p> : null}
+    <p className="mt-1 text-xs text-slate-400">Desktop account profile: <span className="break-all font-mono">{desktopProfile ?? "not verified"}</span>. Room authorization opens the browser selected below. CasimirBot cannot see that browser profile or its Auth0 account before consent; compare the account shown there with your intended CasimirBot website and Discord-linked identity. Website linking and Full Harness access are separate checks.</p>
     <details className="mt-1 text-xs text-slate-400"><summary className="cursor-pointer">Use another browser account</summary>
       <p className="mt-1">If Auth0 shows the wrong account, do not accept. Sign out of Auth0 in the same browser profile that opened, cancel the pending room handoff, then retry with the sign-in provider tied to your room identity. The same email through email/password can be a different Auth0 identity than Continue with Google.</p>
     </details>
     {waiting && pendingExpiry ? <p role="status" className="mt-1 text-xs text-amber-100">Pending room browser handoff expires {new Date(pendingExpiry).toLocaleString()}. Refresh checks room status but does not cancel this handoff.</p> : null}
     <div className="my-2 flex flex-wrap gap-2">
+      <label>Open in <select data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.browser" data-helix-interaction-kind="human_only" data-helix-authority-state="client_local" className="rounded bg-slate-900 p-1" disabled={busy || waiting}
+        value={browser} onChange={event=>setBrowser(event.target.value)}>
+        <option value="default">Default browser</option><option value="edge">Microsoft Edge</option>
+        <option value="chrome">Google Chrome</option><option value="firefox">Firefox</option>
+      </select></label>
       <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.authorize-room-service" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy || waiting || !status?.configured ||
         (status.recovery_pending && status.recovery_failure_code !== "room_forbidden" &&
           status.recovery_failure_code !== "account_policy_blocked")}
         onClick={() => void authorize()}>Authorize room service</button>
       <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.refresh-connection" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={() => void refresh()}>Refresh connection</button>
       <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.void-disconnect" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" onClick={() => void disconnect()}>{waiting ? "Cancel pending room authorization" : "Disconnect room service"}</button>
-      {status?.ready ? <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.load-service-rooms" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={() => void control("list")}>Load service rooms</button> : null}
+      {!authorizationOnly && status?.ready ? <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.load-service-rooms" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy} onClick={() => void control("list")}>Load service rooms</button> : null}
     </div>
     {message ? <p role="status" className="my-2 text-xs text-amber-100">{message}</p> : null}
-    {status?.ready ? <form data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.event-event-prevent-default-void-control-join" data-helix-interaction-kind="act" data-helix-authority-state="blocked_pending_contract" onSubmit={event => { event.preventDefault(); void control("join"); }} className="grid gap-2">
+    {!authorizationOnly && <>
+    {status?.ready ? <form data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.create-hosted-room-form" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" className="grid gap-2"
+      onSubmit={event => { event.preventDefault(); void createHostedRoom(); }}>
+      <label htmlFor={`${fieldIdPrefix}-hosted-room-title`}>Hosted room name</label>
+      <input data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.hosted-room-title" data-helix-interaction-kind="configure" data-helix-authority-state="blocked_pending_contract" id={`${fieldIdPrefix}-hosted-room-title`} value={hostedRoomTitle}
+        onChange={event => setHostedRoomTitle(event.target.value)}
+        maxLength={120} autoComplete="off" disabled={busy}
+        className="rounded border border-white/20 bg-slate-900 p-2" />
+      <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.create-hosted-room"
+        data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract"
+        type="submit" disabled={busy || !hostedRoomTitle.trim()}>Create hosted room</button>
+    </form> : null}
+    {!membershipSetupOnly && status?.ready ? <form data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.event-event-prevent-default-void-control-join" data-helix-interaction-kind="act" data-helix-authority-state="blocked_pending_contract" onSubmit={event => { event.preventDefault(); void control("join"); }} className="grid gap-2">
       <label htmlFor={`${fieldIdPrefix}-remote-room`}>Service room ID</label>
       <input data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.input" data-helix-interaction-kind="configure" data-helix-authority-state="blocked_pending_contract" id={`${fieldIdPrefix}-remote-room`} value={roomId} onChange={event => setRoomId(event.target.value)} autoComplete="off" maxLength={256} disabled={busy} className="rounded border border-white/20 bg-slate-900 p-2" />
       <label htmlFor={`${fieldIdPrefix}-remote-invite`}>Service invitation</label>
@@ -623,10 +714,10 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
     {selected ? <p className="mt-2 text-xs">{selected.title} · {selected.participants.length}/{selected.max_participants ?? 2} members · {selected.status}
       {selected.capacity_profile === "three_human_text" ? " · optional human voice in Party Chat; GPT Live is separate" : ""}</p> : null}
     {selected && status?.ready && window.casimirDesktop?.openRoomService ? <button data-helix-control-id="helix.ask.shared_live_room.native-room-connection-panel.open-selected-room-in-browser" data-helix-interaction-kind="human_only" data-helix-authority-state="blocked_pending_contract" type="button" disabled={busy || waiting} onClick={() => void openServiceRoom()}>Open selected room in browser</button> : null}
-    {selected && status?.ready && selectedIsOwner ? <NativeMinecraftPlayerSharingQueue
+    {!membershipSetupOnly && selected && status?.ready && selectedIsOwner ? <NativeMinecraftPlayerSharingQueue
       key={`player-sharing:${generation.current}:${status.authority}:${selected.room_id}`}
       roomId={selected.room_id} control={request => read(CONTROL, request)} /> : null}
-    {selected && status?.ready && selectedIsOwner ? <section className="mt-3 rounded border border-cyan-300/20 p-2" aria-label="Discord GPT Live pilot">
+    {!membershipSetupOnly && selected && status?.ready && selectedIsOwner ? <section className="mt-3 rounded border border-cyan-300/20 p-2" aria-label="Discord GPT Live pilot">
       <h4 className="text-sm font-semibold text-cyan-100">Discord GPT Live pilot</h4>
       <p className="mt-1 text-xs text-slate-400">Keep the laptop microphone off. The consented Discord call supplies GPT Live input only while this bridge is connected.</p>
       <p className="mt-1 text-xs text-slate-300">Connect one armed Discord voice invitation for this room to the GPT Live session already open in this harness. An exact owner-approved GPT Live contract covers this bridge action; otherwise approve it below. Each present participant still needs current Discord voice consent, remembered for this server until revoked. Connecting mutes GPT Live on this computer; you can change local playback in Voice settings.</p>
@@ -666,6 +757,7 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
         operation: "discord_voice_managed_binding_inspect",
         room_id: selected.room_id,
       })} /> : null}
+    {!membershipSetupOnly ? <>
     {selected && status?.ready ? <NativeHostedDiscordSpeakerReview
       key={`speaker:${generation.current}:${status.authority}:${selected.room_id}`}
       roomId={selected.room_id} isOwner={selectedIsOwner}
@@ -705,11 +797,13 @@ export function NativeRoomConnectionPanel({ fieldIdPrefix, draftStore, portalTar
       key={`ai-reports:${generation.current}:${status.authority}:${selected.room_id}`}
       roomId={selected.room_id} authority={status.authority} disabled={busy || waiting} /> : null}
     <p className="mt-2 text-xs text-slate-400">These rooms belong to the service shown above. Owners can select a paired task and queue an approved transfer here. Three-person rooms can join a separate human voice channel in Party Chat; no voice is sent to GPT Live. The rooms below use this device's local service.</p>
+    </> : null}
+    </>}
     </section>;
     return portalTarget === undefined ? panel : portalTarget ? createPortal(panel, portalTarget) : null;
   };
   if (!native) return null;
-  return selected && status?.ready && status.authority && selected.self_participant_id
+  return !authorizationOnly && !membershipSetupOnly && selected && status?.ready && status.authority && selected.self_participant_id
     ? <NativeHostedRoomTextOwnerBridge
         key={`owner:${generation.current}:${status.authority}:${selected.room_id}:${selected.self_participant_id}`}
         room={selected} authority={status.authority} draftStore={draftStore}

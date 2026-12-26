@@ -1,3 +1,15 @@
+## Spike on the homepage and alpha.111 downloads · December 26, 2026
+
+The [homepage and download files](SOURCE_ADDENDUM_ALPHA111_SITE.json) match canonical commit `98b763cf5a7c917f6bfc10ffe39cd8c2dfeb3df9`. The example timeline shows how one planner can consider the next action while the controller carries out the current one. The bars illustrate overlap. Their lengths do not represent measured model latency. The download page pairs the [Minecraft Java 1.21.8 companion and sensor](https://github.com/pestypig/casimirbot-minecraft-releases/releases/tag/minecraft-1.21.8-desktop-alpha.111) with the approved Windows installer by version and SHA-256.
+
+This preview includes the presentation code. The planner, deployed service configuration, media and release binaries are distributed separately or omitted. Earlier inventories still apply to the other paths.
+
+## Room access, setup controls and client tests · December 26, 2026
+
+These revisions cover the room connection panel, access controls, the friends panel, related tests and one runtime interface. The UI refers to separately maintained host methods, account and authorization services and additional interface modules. These sources grant no service access.
+
+The [selected files](SOURCE_ADDENDUM_ALPHA111_SELECTION.json) match canonical commit `82707279a27d0799457b2fe00437257eb2a2e40d`. Other files keep their earlier revisions. This is a partial source preview. It cannot build the full product or establish which installer or service is live.
+
 ## Alpha.105 downloads · December 24, 2026
 
 The [download component](SOURCE_ADDENDUM_ALPHA105_DOWNLOAD.json) matches canonical commit `8693758ddff0b0c5f0aa1312813bbf3394fc96e2`. It shows the Spike companion and World sensor links when the approved installer version and SHA-256 match alpha.105. The [binaries and notices](https://github.com/pestypig/casimirbot-minecraft-releases/releases/tag/minecraft-1.21.8-desktop-alpha.105) are distributed separately. Earlier selections still apply to other files.

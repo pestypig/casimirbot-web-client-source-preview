@@ -3,7 +3,7 @@ import { ArrowLeft, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { desktopReleaseStatusSchema, type DesktopReleaseStatus } from "@shared/desktop-release";
 
 const minecraftRelease = "https://github.com/pestypig/casimirbot-minecraft-releases/releases";
-const minecraftTag = "minecraft-1.21.8-desktop-alpha.105";
+const minecraftTag = "minecraft-1.21.8-desktop-alpha.111";
 const minecraftMods = [
   { label: "Spike Companion", file: "HelixFabricCompanionSpike-0.1.0-feasibility.jar", sha256: "db52581a07404ce1515fcd15e282b1f30166f3d8dbf75cca0c5a81d3fce95ba3" },
   { label: "World sensor", file: "HelixFabricSensor-0.4.19.jar", sha256: "811eccddad131f25a57b46aef33ed206b56a46728a6b6a15e596f56748b5b5ac" },
@@ -74,7 +74,7 @@ export function SiteDownloadPage() {
               </div>
             ) : null}
           </div>
-          {release?.version === "0.1.0-alpha.105" && release.sha256 === "44c0ee1621cc8a798e54a5235902656c07744b380c71911dd167abf264dc9d50" && (
+          {release?.version === "0.1.0-alpha.111" && release.sha256 === "8efc532a15c895a07c1853af6ee4acd7d839ec6cf8b49b1eaaf393c17f23cc19" && (
             <section id="spike-minecraft" aria-labelledby="spike-download-heading" className="mt-8 max-w-2xl">
               <h2 id="spike-download-heading" className="text-2xl font-semibold">Use Spike in Minecraft Java 1.21.8</h2>
               <p className="mt-3 leading-7 text-slate-300">Close Minecraft and place both JARs in your Fabric profile’s <code>mods</code> folder. Replace older copies of these two mods. Use Java 21, Fabric Loader 0.18.4 and Fabric API 0.136.1+1.21.8.</p>
@@ -86,7 +86,16 @@ export function SiteDownloadPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 leading-7 text-slate-300">With an active $5 membership, link the app in <strong>Account &amp; Sessions</strong> and approve managed text. Open your world and select it in CasimirBot. In <strong>Helix Ask → CasimirBot Agent</strong>, type “Spike, move five cobblestone into the empty chest.” Review the source and destination before approving the move. Hosted reasoning uses your included allowance. You can use this typed workflow without installing Codex or supplying a personal API key.</p>
+              <h3 className="mt-6 text-lg font-semibold">Try a first order</h3>
+              <ol className="mt-3 list-decimal space-y-3 pl-5 leading-7 text-slate-300">
+                <li>With an active $5 membership, link the app in <strong>Account &amp; Sessions</strong> and approve managed text.</li>
+                <li>Open <strong>Friends &amp; Voice Parties</strong>. Choose <strong>Check room access</strong> if needed and turn on Rooms. If asked, select <strong>Authorize room service</strong>, confirm your account in the browser and choose <strong>Refresh connection</strong>.</li>
+                <li>Open a single-player Survival world in Minecraft. In a private <strong># CasimirBot Agent</strong> chat, choose <strong>Link /spike</strong>. Check the save name before selecting <strong>Use this world</strong>.</li>
+                <li>In Minecraft, aim at clear ground and enter <code>/spike invite</code> if Spike is absent. Near a tree, try <code>/spike gather 2 logs</code>. Review the permissions for <strong>Full Companion</strong> before allowing changes.</li>
+              </ol>
+              <p className="mt-4 leading-7 text-slate-300">The chat stays linked for up to one hour. Send one order at a time. After Spike finishes, try <code>/spike What are you carrying?</code> in Minecraft. Solo Full Companion orders share 5¢ of included planning and can run up to 15 minutes each. Standby uses no planning allowance.</p>
+              <p className="mt-3 leading-7 text-slate-300">Full Companion can change blocks and hand you everything in the kit. Compare <strong>New drops this order</strong> with <strong>Spike’s kit</strong> to see what changed. Stand near Spike and use <code>/spike-collect</code> to take the goods.</p>
+              <p className="mt-3 leading-7 text-slate-300">Press <kbd>F10</kbd> to end play. The chat stays linked and the next order needs approval. Choose <strong>Unlink /spike</strong> in Agent to disconnect. These orders work without installing Codex or supplying a personal API key.</p>
               <a className="mt-3 inline-flex text-cyan-200 underline" href={`${minecraftRelease}/tag/${minecraftTag}`}>Minecraft release notes, checksums and notices</a>
             </section>
           )}

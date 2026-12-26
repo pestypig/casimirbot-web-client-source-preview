@@ -1,0 +1,22 @@
+{
+  "canonical_commit": "98b763cf5a7c917f6bfc10ffe39cd8c2dfeb3df9",
+  "scope": "Concurrent reasoning illustration and version-matched alpha.111 downloads",
+  "files": [
+    {
+      "path": "client/site/index.html",
+      "sha256": "434b7b5c3a390316737f0c9e844417c383eea7a2c5b41c5fd95ac9a3812be8a9"
+    },
+    {
+      "path": "client/src/pages/market-home.html",
+      "sha256": "748ee07d7eca697d09f338c4048cb510a2e340d8f4b1189fc99e563ad66e8ac4"
+    },
+    {
+      "path": "client/src/pages/market-home.css",
+      "sha256": "b748096359491a20a49e90370a3d4bca2b531761c478737bc951dca1e73f266b"
+    },
+    {
+      "path": "client/site/site-download.tsx",
+      "sha256": "13d40e1c5c27c48e60532b3adab6e4822da3b4c6c58a2fe2fc475a116c5a2507"
+    }
+  ]
+}

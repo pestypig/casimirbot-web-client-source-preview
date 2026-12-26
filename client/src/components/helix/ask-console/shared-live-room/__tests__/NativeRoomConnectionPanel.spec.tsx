@@ -73,6 +73,53 @@ afterEach(() => { cleanup(); clearCachedAccountCapabilityPolicy(); delete window
   vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("native room connection panel", () => {
+  it("opens only the selected browser with the issued room URL after a click",async()=>{
+    const {open}=fixture(status(false));
+    const authorize=await screen.findByRole("button",{name:"Authorize room service"});
+    await waitFor(()=>expect((authorize as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText("Open in"),{target:{value:"edge"}});
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(authorize);
+    await waitFor(()=>expect(open).toHaveBeenCalledExactlyOnceWith(startReceipt().authorization_url,"edge"));
+  });
+  it("creates the member's hosted room and retries an uncertain receipt with the same key", async () => {
+    const owned = { ...room, title: "Member voice room", self_participant_id: "participant:owner",
+      participants: [{ participant_id: "participant:owner", display_name: "Member", role: "owner" }] };
+    cacheAccountCapabilityPolicy(buildHelixAccountCapabilityPolicy("user"), "profile:member");
+    const { fetcher } = fixture(status(), owned);
+    const name = await screen.findByLabelText("Hosted room name");
+    const create = screen.getByRole("button", { name: "Create hosted room" });
+    expect(create).toBeDisabled();
+    fireEvent.change(name, { target: { value: "Member voice room" } });
+    fetcher.mockResolvedValueOnce(json({ error: "outcome_unknown", outcome_unknown: true }, 503));
+    fireEvent.click(create);
+    await screen.findByText(/Room creation could not be confirmed/);
+    fireEvent.click(create);
+    await screen.findByText(/Hosted room created/);
+    const requests = fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith("/control"))
+      .map(([, init]) => JSON.parse(String(init?.body)))
+      .filter(request => request.operation === "create");
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual({ operation: "create", request: {
+      title: "Member voice room", capacity_profile: "two_person_voice",
+    }, idempotency_key: expect.stringMatching(/^native-room-create:/u) });
+    expect(requests[1]).toEqual(requests[0]);
+  });
+
+  it("refreshes the current owner's presence when an older hosted room is reopened", async () => {
+    const owned = { ...room, self_participant_id: "participant:owner",
+      participants: [{ participant_id: "participant:owner", display_name: "Member",
+        role: "owner", presence: "away" }] };
+    const { fetcher } = fixture(status(), owned);
+    fireEvent.click(await screen.findByRole("button", { name: "Load service rooms" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Private room/ }));
+    await waitFor(() => expect(fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith("/control"))
+      .map(([, init]) => JSON.parse(String(init?.body))))
+      .toContainEqual({ operation: "presence", room_id: owned.room_id }));
+  });
+
   it.each([
     ["room", "inventory", false], ["session", "inventory", false],
     ["room", "inventory", true], ["session", "inventory", true],
@@ -154,6 +201,15 @@ describe("native room connection panel", () => {
     expect(screen.queryByRole("button", { name: "Private room" })).toBeNull();
     expect(screen.getByText(/room request failed/)).toBeTruthy();
     expect(f.fetcher.mock.calls.filter(([url]) => String(url).endsWith("/control"))).toHaveLength(1);
+  });
+  it("distinguishes denied room access from an unconfigured service", async () => {
+    const f = fixture(); await screen.findByLabelText("Service room ID");
+    f.fetcher.mockResolvedValueOnce(new Response(JSON.stringify({error:"room_account_unavailable"}), {status:403}));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh connection" }));
+    await screen.findByText(/Room access was denied for this session/);
+    expect(screen.queryByText(/No room service is configured/)).toBeNull();
+    expect(screen.queryByText(/Authorize this account to view/)).toBeNull();
+    expect(screen.getByRole("button", {name:"Authorize room service"})).toBeDisabled();
   });
   it("does not treat a late status refresh as current room authorization", async () => {
     const f = fixture(); await screen.findByLabelText("Service room ID");

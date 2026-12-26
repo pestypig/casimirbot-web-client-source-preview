@@ -69,10 +69,15 @@ export function SharedLiveRoomsAccessControl() {
   const optedIn = room?.opted_in ?? false;
   const included = status?.account_policy?.account_type === "developer";
   const available = room?.available ?? false;
+  // The switch changes the saved opt-in. Only current session policy
+  // establishes that a reviewed agent can actually use Rooms.
+  const enabled = room?.enabled === true;
+  const held = optedIn && !enabled;
+  const unavailable = Boolean(status && !included && !available && !optedIn && !enabled);
   const disabled = busy || !status || included || (!available && !optedIn);
-  const explanation = !status ? "Checking room access" : included
-    ? "Rooms are included with developer access" : !available && optedIn
-      ? "Room access cannot be verified; you can turn off the opt-in" : !available
+  const explanation = !status ? "Checking room access" : held
+    ? "Your Rooms preference is saved. Access is unavailable in this session. Clicking turns off the saved preference."
+    : included ? "Rooms are included with developer access" : !available
         ? "Rooms are not available for this account on this deployment" : optedIn
           ? "Turn off Shared Live Rooms" : "Turn on Shared Live Rooms for this account";
 
@@ -110,12 +115,16 @@ export function SharedLiveRoomsAccessControl() {
       aria-description={explanation} title={explanation} disabled={disabled}
       onClick={() => void toggle()} data-helix-ask-action-item="true"
       className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-55 ${
-        optedIn || included ? "border-emerald-300/55 bg-emerald-500/15 text-emerald-100" :
+        held ? "border-amber-300/55 bg-amber-500/15 text-amber-100" :
+        enabled ? "border-emerald-300/55 bg-emerald-500/15 text-emerald-100" :
           "border-white/10 bg-white/5 text-slate-100 hover:bg-white/10"
       }`}>
-      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${optedIn || included ? "bg-emerald-300" : "bg-slate-500"}`} />
-      Rooms {optedIn || included ? "On" : "Off"}
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${held ? "bg-amber-300" : enabled ? "bg-emerald-300" : "bg-slate-500"}`} />
+      Rooms {held || unavailable ? "Unavailable" : enabled ? "On" : !status ? (error ? "Unknown" : "…") : "Off"}
     </button>
+    {unavailable && <span role="status" className="max-w-xs text-xs text-amber-200">
+      Rooms are not available for this account on this deployment. Ask the host to check room access for your signed-in profile.
+    </span>}
     {error ? <span role="status" className="max-w-44 text-[10px] text-rose-200">{error}</span> : null}
   </div>;
 }
