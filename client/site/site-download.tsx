@@ -14,6 +14,11 @@ type ReleaseState =
   | { kind: "error" }
   | { kind: "ready"; status: DesktopReleaseStatus };
 
+// The signed release check can finish after the browser's initial fragment lookup.
+function revealLinkedSection(section: HTMLElement | null) {
+  if (section && window.location.hash === `#${section.id}`) section.scrollIntoView();
+}
+
 export function SiteDownloadPage() {
   const [state, setState] = useState<ReleaseState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -75,7 +80,7 @@ export function SiteDownloadPage() {
             ) : null}
           </div>
           {release?.version === "0.1.0-alpha.111" && release.sha256 === "8efc532a15c895a07c1853af6ee4acd7d839ec6cf8b49b1eaaf393c17f23cc19" && (
-            <section id="spike-minecraft" aria-labelledby="spike-download-heading" className="mt-8 max-w-2xl">
+            <section ref={revealLinkedSection} id="spike-minecraft" aria-labelledby="spike-download-heading" className="mt-8 max-w-2xl scroll-mt-6">
               <h2 id="spike-download-heading" className="text-2xl font-semibold">Use Spike in Minecraft Java 1.21.8</h2>
               <p className="mt-3 leading-7 text-slate-300">Close Minecraft and place both JARs in your Fabric profile’s <code>mods</code> folder. Replace older copies of these two mods. Use Java 21, Fabric Loader 0.18.4 and Fabric API 0.136.1+1.21.8.</p>
               <ul className="mt-4 space-y-3">

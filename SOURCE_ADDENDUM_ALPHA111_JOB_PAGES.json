@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "c7696db1b6eb76689b79735667999d34e47e3c9b",
+  "scope": "Minecraft download link",
+  "files": [
+    {
+      "path": "client/site/site-download.tsx",
+      "sha256": "e63baba7827cd8b2e9ed6859aadfd784aa326b97209d2626c3e6a3d74973cd30"
+    }
+  ]
+}

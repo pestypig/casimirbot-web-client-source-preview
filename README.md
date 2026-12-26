@@ -1,3 +1,9 @@
+## Minecraft download link · December 26, 2026
+
+The Minecraft link now scrolls to the JARs once the site has verified the matching desktop release. A visit without that link still opens at the Windows installer. This preview omits the release service and binaries.
+
+The [selected file](SOURCE_ADDENDUM_ALPHA111_JOB_PAGES.json) matches canonical commit `c7696db1b6eb76689b79735667999d34e47e3c9b`. Previous inventories apply to all other files.
+
 ## Job demo link · December 26, 2026
 
 The footer links to the existing simulated job. The reasoning timeline shows one AI planner, a single controller and an example of their timing. The simulation and the linked desktop app have separate permissions. This selection omits media, runtime configuration and the planner implementation.
